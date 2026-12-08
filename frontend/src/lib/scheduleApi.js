@@ -113,6 +113,66 @@ const api = {
   deleteNote: (id) =>
     axios.delete(`${API}/notes/${id}`, { headers: adminHeaders() }).then((r) => r.data),
 
+  listDocuments: (propertySlug) =>
+    axios
+      .get(`${API}/documents`, {
+        params: listingParams(propertySlug),
+        headers: accessHeaders(propertySlug),
+      })
+      .then((r) => r.data),
+
+  createDocument: (propertySlug, data) =>
+    axios
+      .post(`${API}/documents`, data, {
+        params: listingParams(propertySlug),
+        headers: adminHeaders(),
+      })
+      .then((r) => r.data),
+
+  addStarterDocuments: (propertySlug) =>
+    axios
+      .post(`${API}/documents/starter`, null, {
+        params: listingParams(propertySlug),
+        headers: adminHeaders(),
+      })
+      .then((r) => r.data),
+
+  updateDocument: (id, data) =>
+    axios.put(`${API}/documents/${id}`, data, { headers: adminHeaders() }).then((r) => r.data),
+
+  deleteDocument: (id) =>
+    axios.delete(`${API}/documents/${id}`, { headers: adminHeaders() }).then((r) => r.data),
+
+  uploadDocumentFile: (id, file) => {
+    const form = new FormData()
+    form.append('file', file)
+    return axios
+      .post(`${API}/documents/${id}/file`, form, { headers: adminHeaders() })
+      .then((r) => r.data)
+  },
+
+  deleteDocumentFile: (id) =>
+    axios.delete(`${API}/documents/${id}/file`, { headers: adminHeaders() }).then((r) => r.data),
+
+  // Fetch with auth headers, then open in a new tab (a plain link cannot send headers).
+  openDocumentFile: async (propertySlug, doc) => {
+    const tab = window.open('', '_blank')
+    try {
+      const r = await axios.get(`${API}/documents/${doc.id}/file`, {
+        params: listingParams(propertySlug),
+        headers: accessHeaders(propertySlug),
+        responseType: 'blob',
+      })
+      const url = URL.createObjectURL(r.data)
+      if (tab) tab.location.href = url
+      else window.location.href = url
+      setTimeout(() => URL.revokeObjectURL(url), 60000)
+    } catch (err) {
+      tab?.close()
+      throw err
+    }
+  },
+
   listProperties: () =>
     axios.get(`${API}/properties`, { headers: adminHeaders() }).then((r) => r.data),
 
@@ -150,6 +210,12 @@ const api = {
 export const CATEGORIES = DEFAULT_CATEGORY_PRESETS
 
 export const NOTE_STATUSES = ['Open', 'Waiting', 'In progress', 'Done']
+
+export const DOCUMENT_STATUSES = ['Needed', 'Requested', 'Received', 'Not applicable']
+
+export const SIGNER_ROLES = ['Seller', 'Buyer', 'Listing agent', 'Buyer’s agent']
+
+export const DOCUMENT_SOURCES = ['Seller', 'Buyer', 'Title company', 'Escrow', 'NHD company', 'Pest inspector', 'Home inspector', 'Roof inspector', 'Well inspector', 'Septic inspector', 'Listing agent', 'Buyer’s agent', 'Lender']
 
 export function effectiveSortDate(e) {
   if (e.status === 'awaiting_pick') {

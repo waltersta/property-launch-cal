@@ -19,6 +19,65 @@ def format_pick_date(iso: str) -> str:
     return dt.strftime("%A, %B %d, %Y")
 
 
+def smtp_configured() -> bool:
+    return bool(os.getenv("SMTP_HOST", "").strip())
+
+
+def send_email(
+    to: list[str],
+    subject: str,
+    text_body: str,
+    html_body: str | None = None,
+    *,
+    cc: list[str] | None = None,
+    bcc: list[str] | None = None,
+    reply_to: str | None = None,
+) -> tuple[bool, str]:
+    """Send through SMTP. Returns (ok, error message)."""
+    host = os.getenv("SMTP_HOST", "").strip()
+    port = int(os.getenv("SMTP_PORT", "587"))
+    user = os.getenv("SMTP_USER", "").strip()
+    password = os.getenv("SMTP_PASSWORD", "").strip()
+    from_addr = os.getenv("SMTP_FROM", user or "noreply@localhost")
+    to = [a for a in (to or []) if a]
+    cc = [a for a in (cc or []) if a]
+    bcc = [a for a in (bcc or []) if a and a not in to and a not in cc]
+    if not host:
+        return False, "Email is not set up (SMTP_HOST missing in Render)"
+    if not to:
+        return False, "No recipient"
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = subject
+    msg["From"] = from_addr
+    msg["To"] = ", ".join(to)
+    if cc:
+        msg["Cc"] = ", ".join(cc)
+    if reply_to:
+        msg["Reply-To"] = reply_to
+    msg.attach(MIMEText(text_body, "plain"))
+    if html_body:
+        msg.attach(MIMEText(html_body, "html"))
+    try:
+        with smtplib.SMTP(host, port, timeout=20) as server:
+            server.starttls()
+            if user and password:
+                server.login(user, password)
+            server.sendmail(from_addr, to + cc + bcc, msg.as_string())
+        return True, ""
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Failed to send email: %s", subject)
+        return False, f"Email failed: {exc.__class__.__name__}"
+
+
+def agent_email(cfg: PropertyConfig) -> str:
+    from .listing_parties import parse_listing_parties
+
+    parties = parse_listing_parties(cfg.listing_parties_json)
+    agent = parties.get("agent") if isinstance(parties, dict) else None
+    email = (agent or {}).get("email") if isinstance(agent, dict) else None
+    return (email or cfg.notify_email or "").strip()
+
+
 def send_pick_email(to_email: str, subject: str, text_body: str, html_body: str | None = None) -> bool:
     host = os.getenv("SMTP_HOST", "").strip()
     port = int(os.getenv("SMTP_PORT", "587"))

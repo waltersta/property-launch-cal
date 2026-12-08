@@ -49,6 +49,14 @@ class ConfigOut(BaseModel):
     calendar_year: int
     calendar_month_start: int
     calendar_month_end: int
+    calendar_end_year: int = 0
+    calendar_auto: bool = True
+    acceptance_date: str | None = None
+    purchase_price: str = ""
+    initial_deposit: str = ""
+    roll_to_business_day: bool = False
+    reminders_enabled: bool = True
+    inbound_address: str = ""
     listing_parties: ListingParties = Field(default_factory=ListingParties)
     updated_at: str = ""
 
@@ -74,6 +82,13 @@ class ConfigUpdate(BaseModel):
     calendar_year: int | None = None
     calendar_month_start: int | None = None
     calendar_month_end: int | None = None
+    calendar_end_year: int | None = None
+    calendar_auto: bool | None = None
+    acceptance_date: str | None = None
+    purchase_price: str | None = None
+    initial_deposit: str | None = None
+    roll_to_business_day: bool | None = None
+    reminders_enabled: bool | None = None
     listing_parties: ListingParties | None = None
 
 
@@ -152,6 +167,7 @@ class EventOut(BaseModel):
     updated_at: str
 
     model_config = {"from_attributes": True}
+    deadline_id: str | None = None
 
 
 class AdminVerifyIn(BaseModel):
@@ -263,3 +279,143 @@ class PropertySummary(BaseModel):
     id: int
     property_slug: str
     property_name: str
+
+
+DocumentStatus = Literal["Needed", "Requested", "Received", "Not applicable"]
+
+
+class DocumentSigner(BaseModel):
+    role: str
+    signed: bool = False
+    signed_on: str | None = None
+
+
+class DocumentCreate(BaseModel):
+    name: str
+    supplied_by: str = ""
+    supplier_email: str = ""
+    status: DocumentStatus = "Needed"
+    requested_on: str | None = None
+    received_on: str | None = None
+    signers: list[DocumentSigner] = Field(default_factory=list)
+    client_visible: bool = False
+    link_url: str = ""
+    notes: str = ""
+    order: int | None = None
+
+
+class DocumentUpdate(BaseModel):
+    name: str | None = None
+    supplied_by: str | None = None
+    supplier_email: str | None = None
+    status: DocumentStatus | None = None
+    requested_on: str | None = None
+    received_on: str | None = None
+    signers: list[DocumentSigner] | None = None
+    client_visible: bool | None = None
+    link_url: str | None = None
+    notes: str | None = None
+    order: int | None = None
+
+
+class DocumentOut(BaseModel):
+    id: str
+    order: int
+    name: str
+    supplied_by: str
+    supplier_email: str = ""
+    status: str
+    requested_on: str | None = None
+    received_on: str | None = None
+    signers: list[DocumentSigner] = Field(default_factory=list)
+    client_visible: bool
+    link_url: str
+    notes: str
+    file_name: str = ""
+    file_size: int = 0
+    file_type: str = ""
+    file_uploaded_at: str = ""
+    updated_at: str = ""
+
+
+class ContactIn(BaseModel):
+    name: str = ""
+    company: str = ""
+    role: str = ""
+    phone: str = ""
+    email: str = ""
+    notes: str = ""
+
+
+class ContactOut(ContactIn):
+    id: str
+
+
+class ListingContactIn(BaseModel):
+    contact_id: str | None = None
+    contact: ContactIn | None = None
+    role: str = ""
+    client_visible: bool = False
+
+
+class ListingContactUpdate(BaseModel):
+    role: str | None = None
+    client_visible: bool | None = None
+    order: int | None = None
+
+
+class ListingContactOut(BaseModel):
+    id: str
+    role: str
+    client_visible: bool
+    order: int
+    contact: ContactOut
+
+
+DeadlineBasis = Literal["days", "date"]
+
+
+class DeadlineIn(BaseModel):
+    name: str
+    basis: DeadlineBasis = "days"
+    days: int | None = None
+    fixed_date: str | None = None
+    done: bool = False
+    done_on: str | None = None
+    client_visible: bool = True
+    notes: str = ""
+    order: int | None = None
+
+
+class DeadlineUpdate(BaseModel):
+    name: str | None = None
+    basis: DeadlineBasis | None = None
+    days: int | None = None
+    fixed_date: str | None = None
+    done: bool | None = None
+    done_on: str | None = None
+    client_visible: bool | None = None
+    notes: str | None = None
+    order: int | None = None
+
+
+class DeadlineOut(BaseModel):
+    id: str
+    order: int
+    name: str
+    basis: str
+    days: int | None = None
+    fixed_date: str | None = None
+    due_on: str | None = None
+    done: bool
+    done_on: str | None = None
+    client_visible: bool
+    notes: str
+    event_id: str | None = None
+
+
+class DocumentRequestIn(BaseModel):
+    to: str
+    cc: str = ""
+    subject: str
+    body: str

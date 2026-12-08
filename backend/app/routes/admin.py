@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -85,3 +85,53 @@ def _looks_like_sqlite(path: Path) -> bool:
     except OSError:
         return False
     return header.startswith(b"SQLite format 3\x00")
+
+
+@router.get("/reminders/preview")
+def reminders_preview(db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    from ..reminders import build_digests
+
+    assert_super_admin(ctx)
+    return {
+        to: [{"property": cfg.property_name, "slug": cfg.property_slug, "items": items} for cfg, items in listings]
+        for to, listings in build_digests(db).items()
+    }
+
+
+@router.post("/reminders/send")
+def reminders_send_now(db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    from ..reminders import send_reminders
+
+    assert_super_admin(ctx)
+    return send_reminders(db)
+
+
+@router.get("/backup/status")
+def backup_status(db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    from ..app_settings import get_setting
+    from ..backup import backup_keep, drive_configured
+
+    assert_super_admin(ctx)
+    return {"drive_configured": drive_configured(), "keep": backup_keep(), "last": get_setting(db, "backup_last")}
+
+
+@router.post("/backup/run")
+def backup_run_now(db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    from ..backup import run_drive_backup
+
+    assert_super_admin(ctx)
+    return run_drive_backup(db)
+
+
+@router.get("/backup/download")
+def backup_download(background: BackgroundTasks, ctx=Depends(require_admin)):
+    import shutil
+    import tempfile
+
+    from ..backup import build_backup_zip
+
+    assert_super_admin(ctx)
+    tmp = Path(tempfile.mkdtemp())
+    zip_path = build_backup_zip(tmp)
+    background.add_task(shutil.rmtree, tmp, True)
+    return FileResponse(zip_path, media_type="application/zip", filename=zip_path.name)

@@ -114,6 +114,19 @@ def _migrate_sqlite_columns(engine) -> None:
             conn.execute(text("ALTER TABLE property_config ADD COLUMN category_presets_json TEXT DEFAULT ''"))
         if "agent_id" not in cols:
             conn.execute(text("ALTER TABLE property_config ADD COLUMN agent_id INTEGER"))
+        if "calendar_end_year" not in cols:
+            conn.execute(text("ALTER TABLE property_config ADD COLUMN calendar_end_year INTEGER DEFAULT 0"))
+        if "calendar_auto" not in cols:
+            conn.execute(text("ALTER TABLE property_config ADD COLUMN calendar_auto BOOLEAN DEFAULT 1"))
+        for col, ddl in (
+            ("acceptance_date", "VARCHAR(10)"),
+            ("purchase_price", "VARCHAR(64) DEFAULT ''"),
+            ("initial_deposit", "VARCHAR(64) DEFAULT ''"),
+            ("roll_to_business_day", "BOOLEAN DEFAULT 0"),
+            ("reminders_enabled", "BOOLEAN DEFAULT 1"),
+        ):
+            if col not in cols:
+                conn.execute(text(f"ALTER TABLE property_config ADD COLUMN {col} {ddl}"))
         agent_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(agents)"))}
         if not agent_cols:
             conn.execute(
@@ -133,6 +146,11 @@ def _migrate_sqlite_columns(engine) -> None:
         if "agent_id" not in admin_cols:
             conn.execute(text("ALTER TABLE admin_tokens ADD COLUMN agent_id INTEGER"))
         event_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(events)"))}
+        if event_cols and "deadline_id" not in event_cols:
+            conn.execute(text("ALTER TABLE events ADD COLUMN deadline_id VARCHAR(36)"))
+        doc_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(documents)"))}
+        if doc_cols and "supplier_email" not in doc_cols:
+            conn.execute(text("ALTER TABLE documents ADD COLUMN supplier_email VARCHAR(255) DEFAULT ''"))
         if "property_id" not in event_cols:
             conn.execute(text("ALTER TABLE events ADD COLUMN property_id INTEGER DEFAULT 1"))
         if "visibility" not in event_cols:

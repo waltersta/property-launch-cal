@@ -15,6 +15,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import ContactPicker from '@/components/tx/ContactPicker'
+import { contactLabel } from '@/lib/txApi'
 
 const empty = {
   title: '',
@@ -42,6 +44,7 @@ export default function EventDialog({
   listingParties = null,
   eventTitleOptions = DEFAULT_EVENT_PRESETS,
   categoryOptions = DEFAULT_CATEGORY_PRESETS,
+  contacts = [],
   onSubmit,
 }) {
   const [form, setForm] = useState(empty)
@@ -294,7 +297,20 @@ export default function EventDialog({
           </div>
 
           <div className="border-t border-zinc-200 pt-4 space-y-3">
-            <p className="overline text-zinc-500">Assigned</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="overline text-zinc-500">Assigned</p>
+              <ContactPicker
+                contacts={contacts}
+                onPick={(c) =>
+                  setForm((f) => ({
+                    ...f,
+                    assigned_to: contactLabel(c),
+                    assigned_phone: c.phone || f.assigned_phone,
+                    assigned_email: c.email || f.assigned_email,
+                  }))
+                }
+              />
+            </div>
             <Input value={form.assigned_to} onChange={(e) => update('assigned_to', e.target.value)} placeholder="Name" className="rounded-none" />
             <Input value={form.assigned_phone} onChange={(e) => update('assigned_phone', e.target.value)} placeholder="Phone" className="rounded-none" />
             <Input value={form.assigned_email} onChange={(e) => update('assigned_email', e.target.value)} placeholder="Email" className="rounded-none" />

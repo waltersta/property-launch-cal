@@ -37,6 +37,9 @@ def apply_pick(
     ev.picked_at = utcnow().isoformat()
     ev.date_options = []
     ev.updated_at = utcnow().isoformat()
+    from .activity import log_activity
+
+    log_activity(db, ev.property_id, picked_by or "Client", "pick", f"Picked {date} for “{ev.title}”")
     db.commit()
     db.refresh(ev)
 

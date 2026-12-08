@@ -1,0 +1,276 @@
+"""Email-in: Resend posts received mail here; attachments land in the listing inbox.
+
+Render environment:
+  INBOUND_DOMAIN         e.g. docs.831.net  (listing address = <slug>@INBOUND_DOMAIN)
+  RESEND_API_KEY         to fetch attachments
+  RESEND_WEBHOOK_SECRET  whsec_... from the Resend webhook page
+  INBOUND_ALLOWED_SENDERS  optional: comma list of addresses or @domains
+"""
+
+import base64
+import hashlib
+import hmac
+import json
+import logging
+import os
+import time
+import urllib.request
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from ..activity import actor_name, log_activity
+from ..auth import assert_property_admin, assert_super_admin, require_admin
+from ..database import SessionLocal, get_db
+from ..documents import MAX_FILE_BYTES, new_stored_name, remove_file, upload_dir
+from ..models import Document, InboxItem, PropertyConfig, utcnow
+from ..property import resolve_property
+
+logger = logging.getLogger(__name__)
+router = APIRouter(tags=["inbox"])
+
+RESEND_API = "https://api.resend.com"
+
+
+def inbound_domain() -> str:
+    return os.getenv("INBOUND_DOMAIN", "").strip().lower()
+
+
+def inbound_address(slug: str) -> str:
+    domain = inbound_domain()
+    return f"{slug}@{domain}" if domain and slug else ""
+
+
+def verify_svix(secret: str, headers, body: bytes, tolerance: int = 300) -> bool:
+    try:
+        msg_id = headers["svix-id"]
+        ts = headers["svix-timestamp"]
+        sigs = headers["svix-signature"]
+        if abs(time.time() - int(ts)) > tolerance:
+            return False
+        key = base64.b64decode(secret.split("_", 1)[1] if secret.startswith("whsec_") else secret)
+    except (KeyError, ValueError):
+        return False
+    expected = base64.b64encode(hmac.new(key, f"{msg_id}.{ts}.".encode() + body, hashlib.sha256).digest()).decode()
+    return any(hmac.compare_digest(expected, s.split(",", 1)[1]) for s in sigs.split() if s.startswith("v1,"))
+
+
+def _resend_get(path: str) -> dict:
+    req = urllib.request.Request(f"{RESEND_API}{path}", headers={
+        "Authorization": f"Bearer {os.environ['RESEND_API_KEY']}",
+        "User-Agent": "property-launch-cal",
+    })
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read())
+
+
+def _download(url: str, dest) -> int:
+    size = 0
+    req = urllib.request.Request(url, headers={"User-Agent": "property-launch-cal"})
+    with urllib.request.urlopen(req, timeout=120) as resp, dest.open("wb") as out:
+        while chunk := resp.read(1024 * 1024):
+            size += len(chunk)
+            if size > MAX_FILE_BYTES:
+                raise ValueError("Attachment larger than 25 MB")
+            out.write(chunk)
+    return size
+
+
+def _sender_allowed(sender: str) -> bool:
+    allowed = [a.strip().lower() for a in os.getenv("INBOUND_ALLOWED_SENDERS", "").split(",") if a.strip()]
+    if not allowed:
+        return True
+    s = sender.lower()
+    addr = s[s.find("<") + 1 : s.find(">")] if "<" in s and ">" in s else s
+    return any(addr == a or (a.startswith("@") and addr.endswith(a)) for a in allowed)
+
+
+def _property_for(db: Session, to_list: list[str]) -> tuple[PropertyConfig | None, str]:
+    domain = inbound_domain()
+    for raw in to_list:
+        addr = raw.lower()
+        if "<" in addr and ">" in addr:
+            addr = addr[addr.find("<") + 1 : addr.find(">")]
+        local, _, dom = addr.strip().partition("@")
+        if domain and dom != domain:
+            continue
+        local = local.split("+", 1)[0]
+        cfg = db.query(PropertyConfig).filter(PropertyConfig.property_slug == local).first()
+        if cfg:
+            return cfg, addr
+    first = to_list[0] if to_list else ""
+    return None, first
+
+
+def process_received(data: dict) -> None:
+    db = SessionLocal()
+    try:
+        email_id = data.get("email_id") or ""
+        if not email_id or db.query(InboxItem).filter(InboxItem.email_id == email_id).first():
+            return
+        sender = data.get("from") or ""
+        if not _sender_allowed(sender):
+            logger.info("Inbound email from %s ignored (not an allowed sender)", sender)
+            return
+        cfg, to_addr = _property_for(db, list(data.get("to") or []) + list(data.get("received_for") or []))
+        subject = data.get("subject") or ""
+        body_text = ""
+        try:
+            body_text = (_resend_get(f"/emails/receiving/{email_id}").get("text") or "")[:5000]
+        except Exception:  # noqa: BLE001
+            logger.exception("Could not fetch inbound email body")
+        attachments = []
+        try:
+            attachments = _resend_get(f"/emails/receiving/{email_id}/attachments?limit=100").get("data") or []
+        except Exception:  # noqa: BLE001
+            logger.exception("Could not list inbound attachments")
+        attachments = [a for a in attachments if (a.get("content_disposition") or "attachment") != "inline" or not a.get("content_id")]
+        base = dict(property_id=cfg.id if cfg else None, email_id=email_id, to_address=to_addr,
+                    from_address=sender[:255], subject=subject, body_text=body_text)
+        if not attachments:
+            db.add(InboxItem(**base))
+        for att in attachments:
+            stored = new_stored_name(att.get("filename") or "")
+            dest = upload_dir() / stored
+            try:
+                size = _download(att["download_url"], dest)
+            except Exception:  # noqa: BLE001
+                dest.unlink(missing_ok=True)
+                logger.exception("Could not download attachment %s", att.get("filename"))
+                continue
+            db.add(InboxItem(**base, attachment_id=att.get("id") or "", file_name=(att.get("filename") or "attachment")[:255],
+                             file_stored_as=stored, file_size=size, file_type=(att.get("content_type") or "")[:128]))
+        if cfg:
+            n = max(1, len(attachments))
+            log_activity(db, cfg.id, sender or "Email", "inbox", f"Email received: “{subject}” ({n} item{'s' if n != 1 else ''})")
+        db.commit()
+    finally:
+        db.close()
+
+
+@router.post("/inbound/resend")
+async def resend_webhook(request: Request, background: BackgroundTasks):
+    secret = os.getenv("RESEND_WEBHOOK_SECRET", "").strip()
+    if not secret or not os.getenv("RESEND_API_KEY", "").strip():
+        raise HTTPException(status_code=503, detail="Email-in is not set up")
+    body = await request.body()
+    if not verify_svix(secret, request.headers, body):
+        raise HTTPException(status_code=401, detail="Bad signature")
+    payload = json.loads(body or b"{}")
+    if payload.get("type") == "email.received":
+        background.add_task(process_received, payload.get("data") or {})
+    return {"ok": True}
+
+
+def item_out(i: InboxItem) -> dict:
+    return {
+        "id": i.id, "from": i.from_address, "to": i.to_address, "subject": i.subject,
+        "body_text": i.body_text, "received_at": i.received_at, "file_name": i.file_name,
+        "file_size": i.file_size, "file_type": i.file_type, "filed": bool(i.filed),
+    }
+
+
+def _item_for_admin(db: Session, item_id: str, ctx) -> InboxItem:
+    item = db.get(InboxItem, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Inbox item not found")
+    if item.property_id is None:
+        assert_super_admin(ctx)
+    else:
+        cfg = db.get(PropertyConfig, item.property_id)
+        if not cfg:
+            raise HTTPException(status_code=404, detail="Property not found")
+        assert_property_admin(cfg, ctx)
+    return item
+
+
+@router.get("/inbox")
+def list_inbox(property: str | None = Query(None), db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    cfg = resolve_property(db, property)
+    assert_property_admin(cfg, ctx)
+    rows = (db.query(InboxItem).filter(InboxItem.property_id == cfg.id, InboxItem.filed.is_(False))
+            .order_by(InboxItem.received_at.desc()).all())
+    return {"address": inbound_address(cfg.property_slug), "items": [item_out(i) for i in rows]}
+
+
+@router.get("/inbox/unmatched")
+def list_unmatched(db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    assert_super_admin(ctx)
+    rows = (db.query(InboxItem).filter(InboxItem.property_id.is_(None), InboxItem.filed.is_(False))
+            .order_by(InboxItem.received_at.desc()).all())
+    return [item_out(i) for i in rows]
+
+
+@router.get("/inbox/{item_id}/file")
+def inbox_file(item_id: str, db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    item = _item_for_admin(db, item_id, ctx)
+    path = upload_dir() / item.file_stored_as if item.file_stored_as else None
+    if not path or not path.is_file():
+        raise HTTPException(status_code=404, detail="No file")
+    return FileResponse(path, media_type=item.file_type or "application/octet-stream",
+                        filename=item.file_name or path.name, content_disposition_type="inline")
+
+
+class FileIn(BaseModel):
+    document_id: str | None = None
+    new_document_name: str | None = None
+    property: str | None = None  # for unmatched items
+    replace: bool = False
+
+
+@router.post("/inbox/{item_id}/file")
+def file_inbox_item(item_id: str, body: FileIn, db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    item = _item_for_admin(db, item_id, ctx)
+    if not item.file_stored_as:
+        raise HTTPException(status_code=400, detail="This email has no attachment")
+    if item.property_id is None:
+        if not body.property:
+            raise HTTPException(status_code=400, detail="Choose a listing")
+        cfg = resolve_property(db, body.property)
+        assert_property_admin(cfg, ctx)
+        item.property_id = cfg.id
+    cfg = db.get(PropertyConfig, item.property_id)
+    from ..routes.documents import _local_today
+
+    if body.document_id:
+        doc = db.get(Document, body.document_id)
+        if not doc or doc.property_id != item.property_id:
+            raise HTTPException(status_code=404, detail="Document not found")
+        if doc.file_stored_as and not body.replace:
+            raise HTTPException(status_code=409, detail=f"“{doc.name}” already has a file")
+        remove_file(doc)
+    elif (body.new_document_name or "").strip():
+        last = db.query(Document.order).filter(Document.property_id == cfg.id).order_by(Document.order.desc()).first()
+        doc = Document(property_id=cfg.id, name=body.new_document_name.strip(), order=(last[0] if last else 0) + 1,
+                       supplied_by="", status="Needed")
+        doc.signers = []
+        db.add(doc)
+        db.flush()
+    else:
+        raise HTTPException(status_code=400, detail="Choose a document")
+    doc.file_name, doc.file_stored_as = item.file_name, item.file_stored_as
+    doc.file_size, doc.file_type = item.file_size, item.file_type or "application/octet-stream"
+    doc.file_uploaded_at = utcnow().isoformat()
+    if doc.status in ("Needed", "Requested"):
+        doc.status = "Received"
+        doc.received_on = doc.received_on or _local_today(db, cfg.id)
+    if not doc.supplier_email and item.from_address:
+        a = item.from_address
+        doc.supplier_email = (a[a.find("<") + 1 : a.find(">")] if "<" in a else a)[:255]
+    item.filed, item.filed_document_id = True, doc.id
+    log_activity(db, cfg.id, actor_name(db, ctx), "inbox", f"Filed emailed “{item.file_name}” to “{doc.name}”")
+    cfg.updated_at = utcnow().isoformat()
+    db.commit()
+    return {"ok": True, "document_id": doc.id}
+
+
+@router.delete("/inbox/{item_id}")
+def delete_inbox_item(item_id: str, db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    item = _item_for_admin(db, item_id, ctx)
+    if item.file_stored_as and not item.filed:
+        (upload_dir() / item.file_stored_as).unlink(missing_ok=True)
+    db.delete(item)
+    db.commit()
+    return {"ok": True}
