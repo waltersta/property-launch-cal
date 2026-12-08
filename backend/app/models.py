@@ -170,3 +170,48 @@ class PickNotification(Base):
     email_sent: Mapped[bool] = mapped_column(Boolean, default=False)
     email_to: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
+
+
+class Document(Base):
+    """A transaction document: what is needed, who supplies it, who signs it."""
+
+    __tablename__ = "documents"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    property_id: Mapped[int] = mapped_column(Integer, index=True)
+    order: Mapped[int] = mapped_column(Integer, default=0)
+    name: Mapped[str] = mapped_column(String(255))
+    supplied_by: Mapped[str] = mapped_column(String(255), default="")
+    status: Mapped[str] = mapped_column(String(32), default="Needed")
+    requested_on: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    received_on: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    signers_json: Mapped[str] = mapped_column(Text, default="[]")
+    client_visible: Mapped[bool] = mapped_column(Boolean, default=False)
+    link_url: Mapped[str] = mapped_column(Text, default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    file_name: Mapped[str] = mapped_column(String(255), default="")
+    file_stored_as: Mapped[str] = mapped_column(String(128), default="")
+    file_size: Mapped[int] = mapped_column(Integer, default=0)
+    file_type: Mapped[str] = mapped_column(String(128), default="")
+    file_uploaded_at: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
+    updated_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
+
+    @property
+    def signers(self) -> list[dict]:
+        try:
+            raw = json.loads(self.signers_json or "[]")
+        except json.JSONDecodeError:
+            return []
+        return [s for s in raw if isinstance(s, dict) and str(s.get("role") or "").strip()]
+
+    @signers.setter
+    def signers(self, value: list[dict] | None):
+        clean = []
+        for s in value or []:
+            role = str(s.get("role") or "").strip()
+            if not role:
+                continue
+            signed = bool(s.get("signed"))
+            clean.append({"role": role, "signed": signed, "signed_on": (s.get("signed_on") or None) if signed else None})
+        self.signers_json = json.dumps(clean)

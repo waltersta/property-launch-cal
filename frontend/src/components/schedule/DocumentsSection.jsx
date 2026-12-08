@@ -1,0 +1,248 @@
+import { useMemo, useState } from 'react'
+import { Check, ExternalLink, ListPlus, Paperclip, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import DocumentDialog from '@/components/schedule/DocumentDialog'
+
+const STATUS_STYLE = {
+  Needed: 'bg-amber-50 text-amber-800 border-amber-200',
+  Requested: 'bg-sky-50 text-sky-800 border-sky-200',
+  Received: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  'Not applicable': 'bg-zinc-50 text-zinc-500 border-zinc-200',
+}
+
+function shortDate(iso) {
+  if (!iso) return '—'
+  const d = new Date(`${iso}T12:00:00`)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
+function SignerChip({ signer, onToggle }) {
+  const label = signer.signed ? `${signer.role} · ${shortDate(signer.signed_on)}` : signer.role
+  const cls = signer.signed
+    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+    : 'border-zinc-300 bg-white text-zinc-600'
+  const content = (
+    <>
+      {signer.signed && <Check className="h-3 w-3" />}
+      {label}
+    </>
+  )
+  if (!onToggle) {
+    return <span className={`inline-flex items-center gap-1 border px-1.5 py-0.5 text-xs ${cls}`}>{content}</span>
+  }
+  return (
+    <button
+      type="button"
+      title={signer.signed ? 'Click to mark not signed' : 'Click to mark signed today'}
+      onClick={onToggle}
+      className={`inline-flex items-center gap-1 border px-1.5 py-0.5 text-xs hover:border-zinc-500 ${cls}`}
+    >
+      {content}
+    </button>
+  )
+}
+
+function todayIso() {
+  const now = new Date()
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+}
+
+export default function DocumentsSection({
+  documents,
+  isAdmin,
+  onSave,
+  onDelete,
+  onQuickUpdate,
+  onOpenFile,
+  onRemoveFile,
+  onAddStarter,
+}) {
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editing, setEditing] = useState(null)
+
+  const summary = useMemo(() => {
+    const active = documents.filter((d) => d.status !== 'Not applicable')
+    const received = active.filter((d) => d.status === 'Received').length
+    const unsigned = active.reduce((n, d) => n + (d.signers || []).filter((s) => !s.signed).length, 0)
+    return { total: active.length, received, unsigned }
+  }, [documents])
+
+  const openNew = () => {
+    setEditing(null)
+    setDialogOpen(true)
+  }
+
+  const openEdit = (doc) => {
+    setEditing(doc)
+    setDialogOpen(true)
+  }
+
+  const toggleSigner = (doc, index) => {
+    const signers = doc.signers.map((s, i) =>
+      i === index ? { ...s, signed: !s.signed, signed_on: s.signed ? null : todayIso() } : s,
+    )
+    onQuickUpdate(doc, { signers })
+  }
+
+  const cols = isAdmin ? 9 : 7
+
+  return (
+    <section className="max-w-7xl mx-auto px-6 sm:px-10 py-12 sm:py-16 border-t border-zinc-100" id="documents">
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
+        <div>
+          <p className="section-subhead text-zinc-400 mb-2">03 — Documents</p>
+          <h2 className="section-heading">Documents</h2>
+          <p className="font-body text-zinc-500 text-sm mt-2 max-w-2xl">
+            {summary.total > 0
+              ? `${summary.received} of ${summary.total} received${
+                  summary.unsigned ? ` · ${summary.unsigned} signature${summary.unsigned === 1 ? '' : 's'} outstanding` : ''
+                }.`
+              : 'No documents yet.'}
+            {isAdmin && ' Click a signer to mark it signed. Only documents marked for the client appear on the share link.'}
+          </p>
+        </div>
+        {isAdmin && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="rounded-none text-xs uppercase tracking-widest" onClick={onAddStarter}>
+              <ListPlus className="h-4 w-4 mr-2" />
+              Add starter list
+            </Button>
+            <Button variant="outline" className="rounded-none text-xs uppercase tracking-widest" onClick={openNew}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add document
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <div className="overflow-x-auto border border-zinc-200">
+        <table className="w-full text-sm font-body" data-testid="documents-table">
+          <thead>
+            <tr className="bg-zinc-50 text-left text-xs uppercase tracking-widest text-zinc-500">
+              <th className="px-4 py-3 font-medium min-w-[200px]">Document</th>
+              <th className="px-4 py-3 font-medium">Supplied by</th>
+              <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">Requested</th>
+              <th className="px-4 py-3 font-medium">Received</th>
+              <th className="px-4 py-3 font-medium min-w-[180px]">Signatures</th>
+              <th className="px-4 py-3 font-medium">File</th>
+              {isAdmin && <th className="px-4 py-3 font-medium">Client</th>}
+              {isAdmin && <th className="px-4 py-3 w-24" />}
+            </tr>
+          </thead>
+          <tbody>
+            {documents.length === 0 ? (
+              <tr>
+                <td colSpan={cols} className="px-4 py-10 text-center text-zinc-500">
+                  {isAdmin ? 'No documents yet. Use Add starter list or Add document.' : 'No documents shared yet.'}
+                </td>
+              </tr>
+            ) : (
+              documents.map((d) => (
+                <tr key={d.id} className="border-t border-zinc-100 align-top">
+                  <td className="px-4 py-3">
+                    <p className="text-zinc-950 font-medium">{d.name}</p>
+                    {d.notes && <p className="text-xs text-zinc-500 mt-0.5 whitespace-pre-line">{d.notes}</p>}
+                  </td>
+                  <td className="px-4 py-3 text-zinc-700">{d.supplied_by || '—'}</td>
+                  <td className="px-4 py-3">
+                    <span className={`inline-block border px-1.5 py-0.5 text-xs whitespace-nowrap ${STATUS_STYLE[d.status] || STATUS_STYLE.Needed}`}>
+                      {d.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-zinc-700 whitespace-nowrap">{shortDate(d.requested_on)}</td>
+                  <td className="px-4 py-3 text-zinc-700 whitespace-nowrap">{shortDate(d.received_on)}</td>
+                  <td className="px-4 py-3">
+                    {d.signers?.length ? (
+                      <div className="flex flex-wrap gap-1">
+                        {d.signers.map((s, i) => (
+                          <SignerChip key={`${s.role}-${i}`} signer={s} onToggle={isAdmin ? () => toggleSigner(d, i) : null} />
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-zinc-400">—</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-col gap-1">
+                      {d.file_name && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenFile(d)}
+                          className="inline-flex items-center gap-1 text-left text-sky-700 hover:underline max-w-[180px]"
+                          title={d.file_name}
+                        >
+                          <Paperclip className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{d.file_name}</span>
+                        </button>
+                      )}
+                      {d.link_url && (
+                        <a
+                          href={d.link_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-sky-700 hover:underline"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          Link
+                        </a>
+                      )}
+                      {!d.file_name && !d.link_url && <span className="text-zinc-400">—</span>}
+                    </div>
+                  </td>
+                  {isAdmin && (
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label={`Client can see ${d.name}`}
+                        title="Client can see this document"
+                        checked={Boolean(d.client_visible)}
+                        onChange={(e) => onQuickUpdate(d, { client_visible: e.target.checked })}
+                      />
+                    </td>
+                  )}
+                  {isAdmin && (
+                    <td className="px-4 py-3">
+                      <div className="flex gap-1">
+                        <Button variant="ghost" size="sm" className="h-8 px-2" aria-label="Edit" onClick={() => openEdit(d)}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 px-2 text-red-600"
+                          aria-label="Delete"
+                          onClick={() => onDelete(d)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <DocumentDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        initial={editing}
+        onRemoveFile={async (doc) => {
+          const updated = await onRemoveFile(doc)
+          if (updated) setEditing(updated)
+        }}
+        onSubmit={async (payload, file) => {
+          const ok = await onSave(payload, editing, file)
+          if (ok !== false) {
+            setDialogOpen(false)
+            setEditing(null)
+          }
+        }}
+      />
+    </section>
+  )
+}

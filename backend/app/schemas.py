@@ -267,3 +267,57 @@ class PropertySummary(BaseModel):
     id: int
     property_slug: str
     property_name: str
+
+
+DocumentStatus = Literal["Needed", "Requested", "Received", "Not applicable"]
+
+
+class DocumentSigner(BaseModel):
+    role: str
+    signed: bool = False
+    signed_on: str | None = None
+
+
+class DocumentCreate(BaseModel):
+    name: str
+    supplied_by: str = ""
+    status: DocumentStatus = "Needed"
+    requested_on: str | None = None
+    received_on: str | None = None
+    signers: list[DocumentSigner] = Field(default_factory=list)
+    client_visible: bool = False
+    link_url: str = ""
+    notes: str = ""
+    order: int | None = None
+
+
+class DocumentUpdate(BaseModel):
+    name: str | None = None
+    supplied_by: str | None = None
+    status: DocumentStatus | None = None
+    requested_on: str | None = None
+    received_on: str | None = None
+    signers: list[DocumentSigner] | None = None
+    client_visible: bool | None = None
+    link_url: str | None = None
+    notes: str | None = None
+    order: int | None = None
+
+
+class DocumentOut(BaseModel):
+    id: str
+    order: int
+    name: str
+    supplied_by: str
+    status: str
+    requested_on: str | None = None
+    received_on: str | None = None
+    signers: list[DocumentSigner] = Field(default_factory=list)
+    client_visible: bool
+    link_url: str
+    notes: str
+    file_name: str = ""
+    file_size: int = 0
+    file_type: str = ""
+    file_uploaded_at: str = ""
+    updated_at: str = ""

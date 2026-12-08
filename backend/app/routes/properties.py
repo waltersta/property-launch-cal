@@ -12,6 +12,7 @@ from ..auth import (
     set_client_passcode,
 )
 from ..database import get_db
+from ..documents import add_starter_documents
 from ..listing_parties import dump_listing_parties
 from ..models import PropertyConfig, utcnow
 from ..property import SLUG_RE, resolve_property, slugify_property
@@ -89,6 +90,8 @@ def create_property(
         cfg.listing_parties_json = dump_listing_parties(parties_data)
     cfg.updated_at = utcnow().isoformat()
     db.add(cfg)
+    db.flush()
+    add_starter_documents(db, cfg.id)
     db.commit()
     db.refresh(cfg)
     ensure_passcode_hash(db)

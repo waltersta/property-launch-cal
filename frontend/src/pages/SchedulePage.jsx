@@ -30,6 +30,7 @@ import { calendarHeading, computeCalendarMonths } from '@/lib/calendarMonths'
 import { eventPresetsFromConfig, categoryPresetsFromConfig } from '@/lib/eventPresets'
 import { computeMilestone, milestoneHeroSuffix } from '@/lib/milestone'
 import NotesSection from '@/components/schedule/NotesSection'
+import DocumentsSection from '@/components/schedule/DocumentsSection'
 import PickNotifications from '@/components/schedule/PickNotifications'
 import { getClientToken } from '@/lib/clientAuth'
 import { composeScheduleEmail } from '@/lib/scheduleEmail'
@@ -46,6 +47,7 @@ export default function SchedulePage() {
   const [config, setConfig] = useState(null)
   const [events, setEvents] = useState([])
   const [notes, setNotes] = useState([])
+  const [documents, setDocuments] = useState([])
   const [loading, setLoading] = useState(true)
   const [clientReady, setClientReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(() => Boolean(localStorage.getItem(ADMIN_KEY)))
@@ -65,9 +67,14 @@ export default function SchedulePage() {
   const [onboardingOpen, setOnboardingOpen] = useState(false)
 
   const loadListingData = useCallback(async (slug) => {
-    const [evs, nts] = await Promise.all([api.list(slug), api.listNotes(slug)])
+    const [evs, nts, docs] = await Promise.all([
+      api.list(slug),
+      api.listNotes(slug),
+      api.listDocuments(slug).catch(() => []),
+    ])
     setEvents(evs)
     setNotes(nts)
+    setDocuments(docs)
   }, [])
 
   const load = useCallback(async () => {
@@ -82,6 +89,7 @@ export default function SchedulePage() {
         setClientReady(false)
         setEvents([])
         setNotes([])
+        setDocuments([])
         return
       }
       setClientReady(true)
@@ -714,10 +722,64 @@ export default function SchedulePage() {
         }}
       />
 
+      <DocumentsSection
+        documents={isShare ? documents.filter((d) => d.client_visible) : documents}
+        isAdmin={isAdmin && adminMode && !isShare}
+        onSave={async (payload, existing, file) => {
+          try {
+            const saved = existing
+              ? await api.updateDocument(existing.id, payload)
+              : await api.createDocument(config.property_slug, payload)
+            if (file) await api.uploadDocumentFile(saved.id, file)
+            toast.success(existing ? 'Document updated' : 'Document added')
+            await loadListingData(config.property_slug)
+            return true
+          } catch (err) {
+            toast.error(err.response?.data?.detail || 'Could not save document')
+            await loadListingData(config.property_slug)
+            return false
+          }
+        }}
+        onQuickUpdate={async (doc, patch) => {
+          setDocuments((list) => list.map((d) => (d.id === doc.id ? { ...d, ...patch } : d)))
+          try {
+            await api.updateDocument(doc.id, patch)
+          } catch {
+            toast.error('Could not save change')
+          }
+          await loadListingData(config.property_slug)
+        }}
+        onDelete={async (doc) => {
+          if (!window.confirm(`Delete “${doc.name}”${doc.file_name ? ' and its file' : ''}?`)) return
+          await api.deleteDocument(doc.id)
+          toast.success('Document deleted')
+          await loadListingData(config.property_slug)
+        }}
+        onOpenFile={async (doc) => {
+          try {
+            await api.openDocumentFile(config.property_slug, doc)
+          } catch {
+            toast.error('Could not open file')
+          }
+        }}
+        onRemoveFile={async (doc) => {
+          if (!window.confirm(`Remove the file from “${doc.name}”?`)) return null
+          const updated = await api.deleteDocumentFile(doc.id)
+          toast.success('File removed')
+          await loadListingData(config.property_slug)
+          return updated
+        }}
+        onAddStarter={async () => {
+          const { added } = await api.addStarterDocuments(config.property_slug)
+          toast.success(added ? `Added ${added} document${added === 1 ? '' : 's'}` : 'Starter list is already here')
+          await loadListingData(config.property_slug)
+        }}
+      />
+
       <section className="max-w-7xl mx-auto px-6 sm:px-10 pb-20 sm:pb-28">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <p className="section-subhead text-zinc-400 mb-2">03 — Timeline</p>
+            <p className="section-subhead text-zinc-400 mb-2">04 — Timeline</p>
             <h2 className="section-heading">Prepare for market</h2>
           </div>
           <a href="#top" className="text-xs uppercase tracking-widest text-zinc-500 hover:text-zinc-950">
@@ -742,7 +804,7 @@ export default function SchedulePage() {
 
       {isAdmin && adminMode && !isShare && config && (
         <section className="max-w-7xl mx-auto px-6 sm:px-10 pt-10 pb-12 sm:pb-16 border-t-4 border-zinc-300">
-          <p className="section-subhead text-zinc-500 mb-2">04 — Admin</p>
+          <p className="section-subhead text-zinc-500 mb-2">05 — Admin</p>
           <ListingAdminPanel
             propertySlug={config.property_slug}
             propertyName={config.property_name}
@@ -758,7 +820,7 @@ export default function SchedulePage() {
 
       {isAdmin && adminMode && !isShare && config && (
         <section className="max-w-7xl mx-auto px-6 sm:px-10 pt-10 pb-12 sm:pb-16 border-t border-zinc-200">
-          <p className="section-subhead text-zinc-500 mb-2">05 — Settings</p>
+          <p className="section-subhead text-zinc-500 mb-2">06 — Settings</p>
           <CalendarMonthsPanel
             propertySlug={config.property_slug}
             config={config}
@@ -778,7 +840,7 @@ export default function SchedulePage() {
         {isShare ? (
           <p className="mt-1 text-xs">Shared client view — pick your date when prompted.</p>
         ) : isAdmin ? (
-          <p className="mt-1 text-xs">Toggle Admin to edit; Admin (04) and Settings (05) are at the bottom.</p>
+          <p className="mt-1 text-xs">Toggle Admin to edit; Admin (05) and Settings (06) are at the bottom.</p>
         ) : null}
       </footer>
 

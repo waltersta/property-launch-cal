@@ -108,6 +108,9 @@ def create_trial_property(db: Session, agent: Agent) -> PropertyConfig:
     )
     db.add(cfg)
     db.flush()
+    from .documents import add_starter_documents
+
+    add_starter_documents(db, cfg.id)
 
     data = _load_trial_seed()
     for item in data.get("events", []):
