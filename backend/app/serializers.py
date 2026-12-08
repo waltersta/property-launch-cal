@@ -5,6 +5,13 @@ from .property import client_auth_required
 from .schemas import ConfigOut, EventOut, NoteOut
 
 
+def _inbound_address(slug: str) -> str:
+    import os
+
+    domain = os.getenv("INBOUND_DOMAIN", "").strip().lower()
+    return f"{slug}@{domain}" if domain and slug else ""
+
+
 def config_to_out(cfg: PropertyConfig) -> ConfigOut:
     return ConfigOut(
         property_slug=cfg.property_slug or "property",
@@ -29,6 +36,12 @@ def config_to_out(cfg: PropertyConfig) -> ConfigOut:
         calendar_month_end=cfg.calendar_month_end,
         calendar_end_year=cfg.calendar_end_year or cfg.calendar_year,
         calendar_auto=True if cfg.calendar_auto is None else bool(cfg.calendar_auto),
+        acceptance_date=cfg.acceptance_date,
+        inbound_address=_inbound_address(cfg.property_slug or ""),
+        purchase_price=cfg.purchase_price or "",
+        initial_deposit=cfg.initial_deposit or "",
+        roll_to_business_day=bool(cfg.roll_to_business_day),
+        reminders_enabled=True if cfg.reminders_enabled is None else bool(cfg.reminders_enabled),
         listing_parties=parse_listing_parties(cfg.listing_parties_json),
         updated_at=cfg.updated_at or "",
     )
@@ -37,6 +50,7 @@ def config_to_out(cfg: PropertyConfig) -> ConfigOut:
 def event_to_out(ev: Event) -> EventOut:
     return EventOut(
         id=ev.id,
+        deadline_id=getattr(ev, "deadline_id", None),
         order=ev.order,
         title=ev.title,
         description=ev.description,

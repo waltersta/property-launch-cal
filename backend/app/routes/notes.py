@@ -8,6 +8,8 @@ from ..property import require_listing_access, resolve_property
 from ..schemas import NoteCreate, NoteOut, NoteUpdate
 from ..serializers import note_to_out
 
+from ..activity import actor_name, describe_changes, log_activity
+
 router = APIRouter(prefix="/notes", tags=["notes"])
 
 
@@ -51,6 +53,7 @@ def create_note(
         description=body.description,
     )
     db.add(note)
+    log_activity(db, cfg.id, actor_name(db, ctx), "note", f"Added note: {(note.description or '')[:80]}")
     db.commit()
     db.refresh(note)
     return note_to_out(note)
@@ -68,6 +71,9 @@ def update_note(
         raise HTTPException(status_code=404, detail="Note not found")
     assert_property_admin(_cfg_for_note(db, note), ctx)
     data = body.model_dump(exclude_unset=True)
+    change = describe_changes({k: getattr(note, k) for k in ("responsible_party", "status", "description")}, data, ("responsible_party", "status", "description"))
+    if change:
+        log_activity(db, note.property_id, actor_name(db, ctx), "note", f"Changed note: {change}")
     for key, value in data.items():
         setattr(note, key, value)
     note.updated_at = utcnow().isoformat()
@@ -86,6 +92,7 @@ def delete_note(
     if not note:
         raise HTTPException(status_code=404, detail="Note not found")
     assert_property_admin(_cfg_for_note(db, note), ctx)
+    log_activity(db, note.property_id, actor_name(db, ctx), "note", f"Deleted note: {(note.description or '')[:80]}")
     db.delete(note)
     db.commit()
     return {"ok": True}

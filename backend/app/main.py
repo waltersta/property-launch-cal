@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .database import SessionLocal
 from .frontend_serve import register_frontend
-from .routes import admin, agents, config, documents, events, notes, notifications, properties, share
+from .routes import activity, admin, agents, config, contacts, contracts, deadlines, inbox, transaction, documents, events, notes, notifications, properties, share
 from .seed import init_db
 
 
@@ -16,7 +16,13 @@ async def lifespan(_app: FastAPI):
         init_db(db)
     finally:
         db.close()
+    import asyncio
+
+    from .jobs import scheduler_loop
+
+    task = asyncio.create_task(scheduler_loop())
     yield
+    task.cancel()
 
 
 app = FastAPI(title="Property Launch Calendar API", lifespan=lifespan)
@@ -36,6 +42,12 @@ app.include_router(share.router, prefix="/api")
 app.include_router(notifications.router, prefix="/api")
 app.include_router(notes.router, prefix="/api")
 app.include_router(documents.router, prefix="/api")
+app.include_router(activity.router, prefix="/api")
+app.include_router(contacts.router, prefix="/api")
+app.include_router(deadlines.router, prefix="/api")
+app.include_router(transaction.router, prefix="/api")
+app.include_router(inbox.router, prefix="/api")
+app.include_router(contracts.router, prefix="/api")
 app.include_router(properties.router, prefix="/api")
 app.include_router(agents.router, prefix="/api")
 

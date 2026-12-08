@@ -17,7 +17,9 @@ from ..documents import (
 )
 from ..models import Document, PropertyConfig, utcnow
 from ..property import _admin_may_access_property, require_listing_access, resolve_property
-from ..schemas import DocumentCreate, DocumentOut, DocumentUpdate
+from ..schemas import DocumentCreate, DocumentOut, DocumentRequestIn, DocumentUpdate
+
+from ..activity import actor_name, describe_changes, log_activity
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -33,6 +35,7 @@ def document_to_out(doc: Document) -> DocumentOut:
         order=doc.order,
         name=doc.name,
         supplied_by=doc.supplied_by or "",
+        supplier_email=doc.supplier_email or "",
         status=doc.status or "Needed",
         requested_on=doc.requested_on,
         received_on=doc.received_on,
@@ -117,6 +120,7 @@ def create_document(
         order=body.order if body.order is not None else (last[0] if last else 0) + 1,
         name=name,
         supplied_by=body.supplied_by.strip(),
+        supplier_email=body.supplier_email.strip(),
         status=body.status,
         requested_on=body.requested_on or None,
         received_on=body.received_on or None,
@@ -126,6 +130,7 @@ def create_document(
     )
     doc.signers = [s.model_dump() for s in body.signers]
     db.add(doc)
+    log_activity(db, cfg.id, actor_name(db, ctx), "document", f"Added document “{doc.name}”")
     _touch(cfg.id, db)
     db.commit()
     db.refresh(doc)
@@ -141,6 +146,8 @@ def add_starter(
     cfg = resolve_property(db, property)
     assert_property_admin(cfg, ctx)
     added = add_starter_documents(db, cfg.id)
+    if added:
+        log_activity(db, cfg.id, actor_name(db, ctx), "document", f"Added starter list ({added} documents)")
     _touch(cfg.id, db)
     db.commit()
     return {"added": added}
@@ -155,6 +162,17 @@ def update_document(
 ):
     doc = _doc_for_admin(db, doc_id, ctx)
     data = body.model_dump(exclude_unset=True)
+    actor = actor_name(db, ctx)
+    change = describe_changes({k: getattr(doc, k) for k in ("name", "supplied_by", "status", "requested_on", "received_on", "client_visible", "link_url", "notes")}, data, ("name", "supplied_by", "status", "requested_on", "received_on", "client_visible", "link_url", "notes"))
+    if "signers" in data:
+        old = {s["role"]: s["signed"] for s in doc.signers}
+        for s in data["signers"] or []:
+            if s.get("signed") and not old.get(s["role"]):
+                change = "; ".join(filter(None, [change, f"{s['role']} signed"]))
+            elif not s.get("signed") and old.get(s["role"]):
+                change = "; ".join(filter(None, [change, f"{s['role']} marked not signed"]))
+    if change:
+        log_activity(db, doc.property_id, actor, "document", f"Changed “{doc.name}”: {change}")
     if "signers" in data:
         doc.signers = data.pop("signers") or []
     if "link_url" in data:
@@ -184,6 +202,7 @@ def delete_document(
     ctx=Depends(require_admin),
 ):
     doc = _doc_for_admin(db, doc_id, ctx)
+    log_activity(db, doc.property_id, actor_name(db, ctx), "document", f"Deleted document “{doc.name}”")
     remove_file(doc)
     _touch(doc.property_id, db)
     db.delete(doc)
@@ -221,6 +240,7 @@ async def upload_document_file(
     doc.file_size = size
     doc.file_type = (file.content_type or "application/octet-stream")[:128]
     doc.file_uploaded_at = utcnow().isoformat()
+    log_activity(db, doc.property_id, actor_name(db, ctx), "document", f"Attached file “{doc.file_name}” to “{doc.name}”")
     if doc.status in ("Needed", "Requested"):
         doc.status = "Received"
         doc.received_on = doc.received_on or _local_today(db, doc.property_id)
@@ -238,6 +258,7 @@ def delete_document_file(
     ctx=Depends(require_admin),
 ):
     doc = _doc_for_admin(db, doc_id, ctx)
+    log_activity(db, doc.property_id, actor_name(db, ctx), "document", f"Removed file from “{doc.name}”")
     remove_file(doc)
     doc.updated_at = utcnow().isoformat()
     db.commit()
@@ -265,3 +286,67 @@ def download_document_file(
         filename=doc.file_name or path.name,
         content_disposition_type="inline",
     )
+
+
+@router.get("/starter-lists")
+def get_starter_lists(db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    from ..documents import starter_list
+
+    return {"listing": starter_list(db, "listing"), "purchase": starter_list(db, "purchase")}
+
+
+@router.put("/starter-lists/{deal_type}")
+def put_starter_list(deal_type: str, items: list[dict], db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    from ..auth import assert_super_admin
+    from ..documents import save_starter_list
+
+    assert_super_admin(ctx)
+    if deal_type not in ("listing", "purchase"):
+        raise HTTPException(status_code=400, detail="Deal type must be listing or purchase")
+    saved = save_starter_list(db, deal_type, items)
+    db.commit()
+    return saved
+
+
+def _split_addresses(value: str) -> list[str]:
+    import re
+
+    out = [a.strip() for a in re.split(r"[,;\s]+", value or "") if a.strip()]
+    bad = [a for a in out if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", a)]
+    if bad:
+        raise HTTPException(status_code=400, detail=f"Not an email address: {bad[0]}")
+    return out
+
+
+@router.post("/{doc_id}/request", response_model=DocumentOut)
+def request_document(
+    doc_id: str,
+    body: DocumentRequestIn,
+    db: Session = Depends(get_db),
+    ctx=Depends(require_admin),
+):
+    """Email the supplier, copy the agent, and mark the document Requested."""
+    from ..notify import agent_email, send_email
+
+    doc = _doc_for_admin(db, doc_id, ctx)
+    cfg = db.get(PropertyConfig, doc.property_id)
+    to = _split_addresses(body.to)
+    cc = _split_addresses(body.cc)
+    me = agent_email(cfg) if cfg else ""
+    ok, error = send_email(
+        to, body.subject.strip() or f"Request: {doc.name}", body.body,
+        cc=cc, bcc=[me] if me else None, reply_to=me or None,
+    )
+    if not ok:
+        raise HTTPException(status_code=502, detail=error)
+    if not doc.supplier_email and len(to) == 1:
+        doc.supplier_email = to[0]
+    if doc.status in ("Needed", "Requested"):
+        doc.status = "Requested"
+    doc.requested_on = _local_today(db, doc.property_id)
+    doc.updated_at = utcnow().isoformat()
+    log_activity(db, doc.property_id, actor_name(db, ctx), "document", f"Emailed request for “{doc.name}” to {', '.join(to)}")
+    _touch(doc.property_id, db)
+    db.commit()
+    db.refresh(doc)
+    return document_to_out(doc)

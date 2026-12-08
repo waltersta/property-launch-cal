@@ -10,6 +10,8 @@ from ..event_presets import dump_category_presets, dump_event_presets
 from ..listing_parties import dump_listing_parties
 from ..serializers import config_to_out
 
+from ..activity import actor_name, log_activity
+
 router = APIRouter(prefix="/config", tags=["config"])
 
 
@@ -93,11 +95,22 @@ def update_config(
     end_month = data.get("calendar_month_end", cfg.calendar_month_end)
     if (end_year, end_month) < (start_year, start_month):
         raise HTTPException(status_code=400, detail="Last month is before first month")
-    for key in ("calendar_year", "calendar_end_year", "calendar_month_start", "calendar_month_end", "calendar_auto"):
+    for key in ("calendar_year", "calendar_end_year", "calendar_month_start", "calendar_month_end", "calendar_auto", "roll_to_business_day", "reminders_enabled", "purchase_price", "initial_deposit"):
         if key in data and data[key] is None:
             data.pop(key)
+    changed = sorted(k for k, v in data.items() if getattr(cfg, k, None) != v)
+    if changed or set(body.model_dump(exclude_unset=True)) - set(data):
+        names = changed + sorted(set(body.model_dump(exclude_unset=True)) - set(data))
+        log_activity(db, cfg.id, actor_name(db, ctx), "settings", "Changed settings: " + ", ".join(n.replace("_", " ") for n in names))
+    resync = any(k in data for k in ("acceptance_date", "roll_to_business_day"))
+    if "acceptance_date" in data:
+        data["acceptance_date"] = data["acceptance_date"] or None
     for key, value in data.items():
         setattr(cfg, key, value)
+    if resync:
+        from ..deadlines import sync_all
+
+        sync_all(db, cfg)
     cfg.updated_at = utcnow().isoformat()
     db.commit()
     db.refresh(cfg)

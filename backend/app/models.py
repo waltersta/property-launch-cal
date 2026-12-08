@@ -55,6 +55,11 @@ class PropertyConfig(Base):
     calendar_end_year: Mapped[int] = mapped_column(Integer, default=0)
     # True = calendar shows the months the events fall in
     calendar_auto: Mapped[bool] = mapped_column(Boolean, default=True)
+    acceptance_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    purchase_price: Mapped[str] = mapped_column(String(64), default="")
+    initial_deposit: Mapped[str] = mapped_column(String(64), default="")
+    roll_to_business_day: Mapped[bool] = mapped_column(Boolean, default=False)
+    reminders_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     admin_passcode_hash: Mapped[str] = mapped_column(String(255), default="")
     client_passcode_hash: Mapped[str] = mapped_column(String(255), default="")
     listing_parties_json: Mapped[str] = mapped_column(Text, default="")
@@ -88,6 +93,7 @@ class Event(Base):
     completed: Mapped[bool] = mapped_column(Boolean, default=False)
     pick_token: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
     pick_token_created_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    deadline_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     created_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
     updated_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
 
@@ -182,6 +188,7 @@ class Document(Base):
     order: Mapped[int] = mapped_column(Integer, default=0)
     name: Mapped[str] = mapped_column(String(255))
     supplied_by: Mapped[str] = mapped_column(String(255), default="")
+    supplier_email: Mapped[str] = mapped_column(String(255), default="")
     status: Mapped[str] = mapped_column(String(32), default="Needed")
     requested_on: Mapped[str | None] = mapped_column(String(10), nullable=True)
     received_on: Mapped[str | None] = mapped_column(String(10), nullable=True)
@@ -215,3 +222,99 @@ class Document(Base):
             signed = bool(s.get("signed"))
             clean.append({"role": role, "signed": signed, "signed_on": (s.get("signed_on") or None) if signed else None})
         self.signers_json = json.dumps(clean)
+
+
+class Activity(Base):
+    """Change history: one row per change to a listing."""
+
+    __tablename__ = "activity"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    property_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
+    at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat(), index=True)
+    actor: Mapped[str] = mapped_column(String(128), default="")
+    area: Mapped[str] = mapped_column(String(32), default="")
+    summary: Mapped[str] = mapped_column(Text, default="")
+
+
+class Contact(Base):
+    """Vendor / people list, reused across listings."""
+
+    __tablename__ = "contacts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    agent_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
+    name: Mapped[str] = mapped_column(String(255), default="")
+    company: Mapped[str] = mapped_column(String(255), default="")
+    role: Mapped[str] = mapped_column(String(128), default="")
+    phone: Mapped[str] = mapped_column(String(64), default="")
+    email: Mapped[str] = mapped_column(String(255), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
+    updated_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
+
+
+class ListingContact(Base):
+    """A contact's part in one listing (escrow officer, buyer's agent, ...)."""
+
+    __tablename__ = "listing_contacts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    property_id: Mapped[int] = mapped_column(Integer, index=True)
+    contact_id: Mapped[str] = mapped_column(String(36), index=True)
+    role: Mapped[str] = mapped_column(String(128), default="")
+    client_visible: Mapped[bool] = mapped_column(Boolean, default=False)
+    order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
+
+
+class Deadline(Base):
+    """Contract deadline: days after acceptance, or a fixed date."""
+
+    __tablename__ = "deadlines"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    property_id: Mapped[int] = mapped_column(Integer, index=True)
+    order: Mapped[int] = mapped_column(Integer, default=0)
+    name: Mapped[str] = mapped_column(String(255))
+    basis: Mapped[str] = mapped_column(String(16), default="days")  # days | date
+    days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fixed_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    due_on: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    done: Mapped[bool] = mapped_column(Boolean, default=False)
+    done_on: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    client_visible: Mapped[bool] = mapped_column(Boolean, default=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    event_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
+    updated_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
+
+
+class AppSetting(Base):
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
+
+
+class InboxItem(Base):
+    """An attachment that arrived by email, waiting to be filed to a document."""
+
+    __tablename__ = "inbox_items"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    property_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
+    email_id: Mapped[str] = mapped_column(String(128), default="", index=True)
+    attachment_id: Mapped[str] = mapped_column(String(128), default="")
+    to_address: Mapped[str] = mapped_column(String(255), default="")
+    from_address: Mapped[str] = mapped_column(String(255), default="")
+    subject: Mapped[str] = mapped_column(Text, default="")
+    body_text: Mapped[str] = mapped_column(Text, default="")
+    received_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
+    file_name: Mapped[str] = mapped_column(String(255), default="")
+    file_stored_as: Mapped[str] = mapped_column(String(128), default="")
+    file_size: Mapped[int] = mapped_column(Integer, default=0)
+    file_type: Mapped[str] = mapped_column(String(128), default="")
+    filed: Mapped[bool] = mapped_column(Boolean, default=False)
+    filed_document_id: Mapped[str | None] = mapped_column(String(36), nullable=True)

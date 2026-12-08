@@ -13,6 +13,8 @@ from ..schemas import EventCreate, EventOut, EventUpdate, PickIn
 from ..seed import apply_seed
 from ..serializers import event_to_out
 
+from ..activity import actor_name, describe_changes, log_activity
+
 router = APIRouter(prefix="/events", tags=["events"])
 
 
@@ -70,6 +72,7 @@ def create_event(
     ev.updated_at = utcnow().isoformat()
     db.add(ev)
     db.flush()
+    log_activity(db, cfg.id, actor_name(db, ctx), "event", f"Added event “{ev.title}”" + (f" on {ev.date}" if ev.date else ""))
     if body.status == "awaiting_pick":
         ensure_pick_token(db, ev)
     else:
@@ -90,6 +93,10 @@ def update_event(
         raise HTTPException(status_code=404, detail="Event not found")
     assert_property_admin(_cfg_for_event(db, ev), ctx)
     data = body.model_dump(exclude_unset=True)
+    before = {k: getattr(ev, k) for k in ("title", "date", "end_date", "time", "end_time", "status", "category", "assigned_to", "completed", "visibility", "description")}
+    change = describe_changes(before, data, ("title", "date", "end_date", "time", "end_time", "status", "category", "assigned_to", "completed", "visibility", "description"))
+    if change:
+        log_activity(db, ev.property_id, actor_name(db, ctx), "event", f"Changed event “{ev.title}”: {change}")
     if "date_options" in data:
         ev.date_options = data.pop("date_options")
     if "required_parties" in data:
@@ -98,6 +105,17 @@ def update_event(
         setattr(ev, key, value)
     if ev.status == "awaiting_pick":
         ensure_pick_token(db, ev)
+    if ev.deadline_id:
+        from ..models import Deadline
+
+        dl = db.get(Deadline, ev.deadline_id)
+        if dl:
+            if "date" in data and ev.date and ev.date != dl.due_on:
+                dl.basis, dl.fixed_date, dl.due_on = "date", ev.date, ev.date
+            if "title" in data and ev.title:
+                dl.name = ev.title
+            if "completed" in data:
+                dl.done = bool(ev.completed)
     ev.updated_at = utcnow().isoformat()
     db.commit()
     db.refresh(ev)
@@ -114,6 +132,13 @@ def delete_event(
     if not ev:
         raise HTTPException(status_code=404, detail="Event not found")
     assert_property_admin(_cfg_for_event(db, ev), ctx)
+    log_activity(db, ev.property_id, actor_name(db, ctx), "event", f"Deleted event “{ev.title}”")
+    if ev.deadline_id:
+        from ..models import Deadline
+
+        dl = db.get(Deadline, ev.deadline_id)
+        if dl:
+            db.delete(dl)
     db.delete(ev)
     db.commit()
     return {"ok": True}
