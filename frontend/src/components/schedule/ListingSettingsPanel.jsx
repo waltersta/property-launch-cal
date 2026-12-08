@@ -164,7 +164,7 @@ export default function ListingSettingsPanel({
       <div className="bg-white border border-zinc-200 p-4 space-y-3">
         <p className="text-xs uppercase tracking-widest text-zinc-500 font-medium">Agent contact</p>
         <p className="text-sm text-zinc-600 font-body leading-snug">
-          Used for email sign-off and your party on the calendar. Client colors and deal type are in Transaction admin (05).
+          Used for email sign-off and your party on the calendar. Client colors and deal type are in Transaction admin (07).
         </p>
         <div className="grid sm:grid-cols-2 gap-3">
           <div>

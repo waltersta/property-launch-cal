@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..activity import actor_name, log_activity
@@ -44,6 +45,23 @@ def _clean(body: ContactIn) -> dict:
 def list_contacts(db: Session = Depends(get_db), ctx=Depends(require_admin)):
     rows = _visible_contacts(db, ctx).order_by(Contact.company, Contact.name).all()
     return [contact_to_out(c) for c in rows]
+
+
+def _find_saved(db: Session, ctx, body) -> Contact | None:
+    """A saved contact with the same email, or the same name and company."""
+    data = _clean(body)
+    q = db.query(Contact)
+    if not ctx.is_super_admin:
+        q = q.filter(Contact.agent_id == ctx.agent_id)
+    email = (data.get("email") or "").lower()
+    if email:
+        hit = q.filter(func.lower(Contact.email) == email).first()
+        if hit:
+            return hit
+    name, company = data.get("name") or "", data.get("company") or ""
+    if name:
+        return q.filter(func.lower(Contact.name) == name.lower(), func.lower(Contact.company) == company.lower()).first()
+    return None
 
 
 @router.post("/contacts", response_model=ContactOut)
@@ -110,11 +128,26 @@ def add_listing_contact(
     if body.contact_id:
         c = _contact_for_admin(db, body.contact_id, ctx)
     elif body.contact:
-        c = Contact(agent_id=ctx.agent_id, **_clean(body.contact))
-        db.add(c)
-        db.flush()
+        c = _find_saved(db, ctx, body.contact)
+        if c:
+            # Same person already saved: fill blanks, keep what is there.
+            for k, v in _clean(body.contact).items():
+                if v and not getattr(c, k):
+                    setattr(c, k, v)
+        else:
+            c = Contact(agent_id=ctx.agent_id, **_clean(body.contact))
+            db.add(c)
+            db.flush()
     else:
         raise HTTPException(status_code=400, detail="contact_id or contact required")
+    existing = (
+        db.query(ListingContact)
+        .filter(ListingContact.property_id == cfg.id, ListingContact.contact_id == c.id)
+        .first()
+    )
+    if existing:
+        db.commit()
+        return listing_contact_out(db, existing)
     count = db.query(ListingContact).filter(ListingContact.property_id == cfg.id).count()
     lc = ListingContact(
         property_id=cfg.id, contact_id=c.id, role=(body.role or c.role or "").strip(),

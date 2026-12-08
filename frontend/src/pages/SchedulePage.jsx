@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronDown, Download, Link2, Mail, MousePointer2, MousePointerClick, MoveRight, Plus } from 'lucide-react'
+import { ChevronDown, Download, LayoutDashboard, Link2, Mail, MousePointer2, MousePointerClick, MoveRight, Plus } from 'lucide-react'
 import { toast, Toaster } from 'sonner'
 import api, { ADMIN_KEY, effectiveSortDate } from '@/lib/scheduleApi'
 import { eventsToIcs, downloadIcs, slugify } from '@/lib/ics'
@@ -31,6 +31,10 @@ import { eventPresetsFromConfig, categoryPresetsFromConfig } from '@/lib/eventPr
 import { computeMilestone, milestoneHeroSuffix } from '@/lib/milestone'
 import NotesSection from '@/components/schedule/NotesSection'
 import DocumentsSection from '@/components/schedule/DocumentsSection'
+import DeadlinesSection from '@/components/tx/DeadlinesSection'
+import ContactsSection from '@/components/tx/ContactsSection'
+import HistoryPanel from '@/components/tx/HistoryPanel'
+import tx, { errorText } from '@/lib/txApi'
 import PickNotifications from '@/components/schedule/PickNotifications'
 import { getClientToken } from '@/lib/clientAuth'
 import { composeScheduleEmail } from '@/lib/scheduleEmail'
@@ -48,6 +52,10 @@ export default function SchedulePage() {
   const [events, setEvents] = useState([])
   const [notes, setNotes] = useState([])
   const [documents, setDocuments] = useState([])
+  const [deadlines, setDeadlines] = useState([])
+  const [listingContacts, setListingContacts] = useState([])
+  const [contacts, setContacts] = useState([])
+  const [inbox, setInbox] = useState(null)
   const [loading, setLoading] = useState(true)
   const [clientReady, setClientReady] = useState(false)
   const [isAdmin, setIsAdmin] = useState(() => Boolean(localStorage.getItem(ADMIN_KEY)))
@@ -67,14 +75,23 @@ export default function SchedulePage() {
   const [onboardingOpen, setOnboardingOpen] = useState(false)
 
   const loadListingData = useCallback(async (slug) => {
-    const [evs, nts, docs] = await Promise.all([
+    const admin = Boolean(localStorage.getItem(ADMIN_KEY))
+    const [evs, nts, docs, dls, lcs, cts, ibx] = await Promise.all([
       api.list(slug),
       api.listNotes(slug),
       api.listDocuments(slug).catch(() => []),
+      tx.listDeadlines(slug).catch(() => []),
+      tx.listListingContacts(slug).catch(() => []),
+      admin ? tx.listContacts().catch(() => []) : [],
+      admin ? tx.listInbox(slug).catch(() => null) : null,
     ])
     setEvents(evs)
     setNotes(nts)
     setDocuments(docs)
+    setDeadlines(dls)
+    setListingContacts(lcs)
+    setContacts(cts)
+    setInbox(ibx)
   }, [])
 
   const load = useCallback(async () => {
@@ -90,6 +107,8 @@ export default function SchedulePage() {
         setEvents([])
         setNotes([])
         setDocuments([])
+        setDeadlines([])
+        setListingContacts([])
         return
       }
       setClientReady(true)
@@ -592,7 +611,13 @@ export default function SchedulePage() {
               Export .ics
             </Button>
           </div>
-          {isAdmin && adminMode && !isShare && isSuperAdmin && (
+          {isAdmin && adminMode && !isShare && (
+            <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="rounded-none text-xs uppercase tracking-widest" onClick={() => navigate('/dashboard')}>
+              <LayoutDashboard className="h-4 w-4 mr-1" />
+              Dashboard
+            </Button>
+            {isSuperAdmin && (
             <Button
               className="rounded-none text-xs uppercase tracking-widest bg-zinc-950 text-white hover:bg-zinc-800"
               onClick={() => navigate('/admin/new-listing')}
@@ -600,6 +625,8 @@ export default function SchedulePage() {
               <Plus className="h-4 w-4 mr-1" />
               New
             </Button>
+            )}
+            </div>
           )}
         </div>
       </div>
@@ -701,25 +728,12 @@ export default function SchedulePage() {
         />
       </section>
 
-      <NotesSection
-        notes={notes}
+      <DeadlinesSection
+        slug={config?.property_slug}
+        config={config}
+        deadlines={isShare ? deadlines.filter((d) => d.client_visible) : deadlines}
         isAdmin={isAdmin && adminMode && !isShare}
-        onSave={async (payload, existing) => {
-          if (existing) {
-            await api.updateNote(existing.id, payload)
-            toast.success('Note updated')
-          } else {
-            await api.createNote(config.property_slug, payload)
-            toast.success('Note added')
-          }
-          await loadListingData(config.property_slug)
-        }}
-        onDelete={async (note) => {
-          if (!window.confirm('Delete this note?')) return
-          await api.deleteNote(note.id)
-          toast.success('Note deleted')
-          await loadListingData(config.property_slug)
-        }}
+        onChanged={load}
       />
 
       <DocumentsSection
@@ -774,12 +788,66 @@ export default function SchedulePage() {
           toast.success(added ? `Added ${added} document${added === 1 ? '' : 's'}` : 'Starter list is already here')
           await loadListingData(config.property_slug)
         }}
+        onRequest={async (doc, form) => {
+          try {
+            await tx.requestDocument(doc.id, form)
+            toast.success(`Request sent to ${form.to}`)
+            await loadListingData(config.property_slug)
+            return true
+          } catch (err) {
+            toast.error(errorText(err, 'Could not send request'))
+            return false
+          }
+        }}
+        onExport={async () => {
+          const t = toast.loading('Building closing file…')
+          try {
+            await tx.exportClosingFile(config.property_slug)
+            toast.success('Closing file downloaded', { id: t })
+          } catch {
+            toast.error('Could not build closing file', { id: t })
+          }
+        }}
+        onInboxChanged={() => loadListingData(config.property_slug)}
+        inbox={inbox}
+        contacts={contacts}
+        propertyName={config?.property_name || ''}
+        agentName={agentProfile?.agent?.name || ''}
+      />
+
+      <ContactsSection
+        slug={config?.property_slug}
+        listingContacts={listingContacts}
+        contacts={contacts}
+        isAdmin={isAdmin && adminMode && !isShare}
+        onChanged={() => loadListingData(config.property_slug)}
+      />
+
+      <NotesSection
+        notes={notes}
+        isAdmin={isAdmin && adminMode && !isShare}
+        onSave={async (payload, existing) => {
+          if (existing) {
+            await api.updateNote(existing.id, payload)
+            toast.success('Note updated')
+          } else {
+            await api.createNote(config.property_slug, payload)
+            toast.success('Note added')
+          }
+          await loadListingData(config.property_slug)
+        }}
+        onDelete={async (note) => {
+          if (!window.confirm('Delete this note?')) return
+          await api.deleteNote(note.id)
+          toast.success('Note deleted')
+          await loadListingData(config.property_slug)
+        }}
       />
 
       <section className="max-w-7xl mx-auto px-6 sm:px-10 pb-20 sm:pb-28">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <p className="section-subhead text-zinc-400 mb-2">04 — Timeline</p>
+            <p className="section-subhead text-zinc-400 mb-2">06 — Timeline</p>
             <h2 className="section-heading">Prepare for market</h2>
           </div>
           <a href="#top" className="text-xs uppercase tracking-widest text-zinc-500 hover:text-zinc-950">
@@ -804,7 +872,7 @@ export default function SchedulePage() {
 
       {isAdmin && adminMode && !isShare && config && (
         <section className="max-w-7xl mx-auto px-6 sm:px-10 pt-10 pb-12 sm:pb-16 border-t-4 border-zinc-300">
-          <p className="section-subhead text-zinc-500 mb-2">05 — Admin</p>
+          <p className="section-subhead text-zinc-500 mb-2">07 — Admin</p>
           <ListingAdminPanel
             propertySlug={config.property_slug}
             propertyName={config.property_name}
@@ -815,18 +883,39 @@ export default function SchedulePage() {
             isSuperAdmin={isSuperAdmin}
             onPartiesSaved={load}
           />
+          <HistoryPanel slug={config.property_slug} refreshKey={lastModifiedAt} />
         </section>
       )}
 
       {isAdmin && adminMode && !isShare && config && (
         <section className="max-w-7xl mx-auto px-6 sm:px-10 pt-10 pb-12 sm:pb-16 border-t border-zinc-200">
-          <p className="section-subhead text-zinc-500 mb-2">06 — Settings</p>
+          <p className="section-subhead text-zinc-500 mb-2">08 — Settings</p>
           <CalendarMonthsPanel
             propertySlug={config.property_slug}
             config={config}
             autoMonths={computeCalendarMonths({ ...config, calendar_auto: true }, events)}
             onSaved={load}
           />
+          <label className="flex items-center gap-3 border border-zinc-200 bg-zinc-50 p-4 mb-6 text-sm font-body text-zinc-800">
+            <Switch
+              checked={config.reminders_enabled !== false}
+              onCheckedChange={async (on) => {
+                try {
+                  await api.updateConfig(config.property_slug, { reminders_enabled: on })
+                  toast.success(on ? 'Daily reminders on' : 'Daily reminders off')
+                  load()
+                } catch {
+                  toast.error('Could not save')
+                }
+              }}
+            />
+            <span>
+              <span className="font-medium">Daily reminder emails</span>
+              <span className="block text-xs text-zinc-500">
+                One email each morning with deadlines due soon, late documents, missing signatures and tomorrow’s events. Goes to the notify email for this listing.
+              </span>
+            </span>
+          </label>
           <ListingSettingsPanel
             propertySlug={config.property_slug}
             config={config}
@@ -840,7 +929,7 @@ export default function SchedulePage() {
         {isShare ? (
           <p className="mt-1 text-xs">Shared client view — pick your date when prompted.</p>
         ) : isAdmin ? (
-          <p className="mt-1 text-xs">Toggle Admin to edit; Admin (05) and Settings (06) are at the bottom.</p>
+          <p className="mt-1 text-xs">Toggle Admin to edit; Admin (07) and Settings (08) are at the bottom.</p>
         ) : null}
       </footer>
 
@@ -874,6 +963,7 @@ export default function SchedulePage() {
         listingParties={listingParties}
         eventTitleOptions={eventTitleOptions}
         categoryOptions={categoryOptions}
+        contacts={contacts}
         onSubmit={handleSaveEvent}
       />
 

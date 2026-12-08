@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Check, ExternalLink, ListPlus, Paperclip, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Check, Download, ExternalLink, ListPlus, Mail, Paperclip, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import DocumentDialog from '@/components/schedule/DocumentDialog'
+import InboxPanel from '@/components/tx/InboxPanel'
+import RequestDialog from '@/components/tx/RequestDialog'
 
 const STATUS_STYLE = {
   Needed: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -57,9 +59,17 @@ export default function DocumentsSection({
   onOpenFile,
   onRemoveFile,
   onAddStarter,
+  onRequest,
+  onExport,
+  onInboxChanged,
+  inbox = null,
+  contacts = [],
+  propertyName = '',
+  agentName = '',
 }) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState(null)
+  const [requesting, setRequesting] = useState(null)
 
   const summary = useMemo(() => {
     const active = documents.filter((d) => d.status !== 'Not applicable')
@@ -104,6 +114,10 @@ export default function DocumentsSection({
         </div>
         {isAdmin && (
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="rounded-none text-xs uppercase tracking-widest" onClick={onExport} title="Zip of all files plus a summary page">
+              <Download className="h-4 w-4 mr-2" />
+              Closing file
+            </Button>
             <Button variant="outline" className="rounded-none text-xs uppercase tracking-widest" onClick={onAddStarter}>
               <ListPlus className="h-4 w-4 mr-2" />
               Add starter list
@@ -115,6 +129,10 @@ export default function DocumentsSection({
           </div>
         )}
       </div>
+
+      {isAdmin && inbox && (
+        <InboxPanel address={inbox.address} items={inbox.items} documents={documents} onChanged={onInboxChanged} />
+      )}
 
       <div className="overflow-x-auto border border-zinc-200">
         <table className="w-full text-sm font-body" data-testid="documents-table">
@@ -143,6 +161,7 @@ export default function DocumentsSection({
                 <tr key={d.id} className="border-t border-zinc-100 align-top">
                   <td className="px-4 py-3">
                     <p className="text-zinc-950 font-medium">{d.name}</p>
+                    {isAdmin && d.supplier_email && <p className="text-xs text-zinc-500">{d.supplier_email}</p>}
                     {d.notes && <p className="text-xs text-zinc-500 mt-0.5 whitespace-pre-line">{d.notes}</p>}
                   </td>
                   <td className="px-4 py-3 text-zinc-700">{d.supplied_by || '—'}</td>
@@ -205,6 +224,11 @@ export default function DocumentsSection({
                   {isAdmin && (
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
+                        {(d.status === 'Needed' || d.status === 'Requested') && (
+                          <Button variant="ghost" size="sm" className="h-8 px-2" aria-label="Request by email" title="Request by email" onClick={() => setRequesting(d)}>
+                            <Mail className="h-4 w-4" />
+                          </Button>
+                        )}
                         <Button variant="ghost" size="sm" className="h-8 px-2" aria-label="Edit" onClick={() => openEdit(d)}>
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -227,7 +251,21 @@ export default function DocumentsSection({
         </table>
       </div>
 
+      <RequestDialog
+        open={Boolean(requesting)}
+        onOpenChange={(v) => !v && setRequesting(null)}
+        doc={requesting}
+        propertyName={propertyName}
+        agentName={agentName}
+        contacts={contacts}
+        onSend={async (form) => {
+          const ok = await onRequest(requesting, form)
+          if (ok) setRequesting(null)
+        }}
+      />
+
       <DocumentDialog
+        contacts={contacts}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         initial={editing}

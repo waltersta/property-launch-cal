@@ -3,6 +3,7 @@ import SchedulePage from '@/pages/SchedulePage'
 import PickPage from '@/pages/PickPage'
 import NewListingPage from '@/pages/NewListingPage'
 import WelcomePage from '@/pages/WelcomePage'
+import DashboardPage from '@/pages/DashboardPage'
 
 export default function App() {
   return (
@@ -10,6 +11,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<SchedulePage />} />
         <Route path="/welcome" element={<WelcomePage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/admin/new-listing" element={<NewListingPage />} />
         <Route path="/pick/:token" element={<PickPage />} />
       </Routes>

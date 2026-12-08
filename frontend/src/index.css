@@ -31,7 +31,7 @@ body {
   letter-spacing: -0.01em;
 }
 
-/* Section subheads: 01 — Calendar, 02 — Notes, 03 — Documents, 04 — Timeline */
+/* Section subheads: 01 Calendar, 02 Deadlines, 03 Documents, 04 Contacts, 05 Notes, 06 Timeline, 07 Admin, 08 Settings */
 .overline {
   font-family: 'Switzer', sans-serif;
   text-transform: uppercase;

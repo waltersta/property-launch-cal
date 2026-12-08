@@ -5,10 +5,13 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { DOCUMENT_SOURCES, DOCUMENT_STATUSES, SIGNER_ROLES } from '@/lib/scheduleApi'
+import ContactPicker from '@/components/tx/ContactPicker'
+import { contactLabel } from '@/lib/txApi'
 
 const empty = {
   name: '',
   supplied_by: '',
+  supplier_email: '',
   status: 'Needed',
   requested_on: '',
   received_on: '',
@@ -25,7 +28,7 @@ function todayIso() {
 
 const selectClass = 'mt-1 w-full border border-zinc-300 px-3 py-2 text-sm bg-white'
 
-export default function DocumentDialog({ open, onOpenChange, initial, onSubmit, onRemoveFile }) {
+export default function DocumentDialog({ open, onOpenChange, initial, onSubmit, onRemoveFile, contacts = [] }) {
   const [form, setForm] = useState(empty)
   const [file, setFile] = useState(null)
   const [saving, setSaving] = useState(false)
@@ -39,6 +42,7 @@ export default function DocumentDialog({ open, onOpenChange, initial, onSubmit, 
         ? {
             name: initial.name || '',
             supplied_by: initial.supplied_by || '',
+            supplier_email: initial.supplier_email || '',
             status: initial.status || 'Needed',
             requested_on: initial.requested_on || '',
             received_on: initial.received_on || '',
@@ -88,6 +92,7 @@ export default function DocumentDialog({ open, onOpenChange, initial, onSubmit, 
         {
           name: form.name.trim(),
           supplied_by: form.supplied_by.trim(),
+          supplier_email: form.supplier_email.trim(),
           status: form.status,
           requested_on: form.requested_on || null,
           received_on: form.received_on || null,
@@ -141,6 +146,23 @@ export default function DocumentDialog({ open, onOpenChange, initial, onSubmit, 
                   <option key={s} value={s} />
                 ))}
               </datalist>
+              <div className="mt-1">
+                <ContactPicker
+                  contacts={contacts}
+                  onPick={(c) => setForm((f) => ({ ...f, supplied_by: contactLabel(c), supplier_email: c.email || f.supplier_email }))}
+                />
+              </div>
+            </div>
+            <div className="sm:col-span-2 -mt-1">
+              <Label htmlFor="doc-source-email">Supplier email</Label>
+              <Input
+                id="doc-source-email"
+                type="email"
+                value={form.supplier_email}
+                onChange={(e) => update('supplier_email', e.target.value)}
+                className="mt-1 rounded-none"
+                placeholder="Used by the Request button"
+              />
             </div>
             <div>
               <Label htmlFor="doc-status">Status</Label>
