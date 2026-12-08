@@ -114,6 +114,10 @@ def _migrate_sqlite_columns(engine) -> None:
             conn.execute(text("ALTER TABLE property_config ADD COLUMN category_presets_json TEXT DEFAULT ''"))
         if "agent_id" not in cols:
             conn.execute(text("ALTER TABLE property_config ADD COLUMN agent_id INTEGER"))
+        if "calendar_end_year" not in cols:
+            conn.execute(text("ALTER TABLE property_config ADD COLUMN calendar_end_year INTEGER DEFAULT 0"))
+        if "calendar_auto" not in cols:
+            conn.execute(text("ALTER TABLE property_config ADD COLUMN calendar_auto BOOLEAN DEFAULT 1"))
         agent_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(agents)"))}
         if not agent_cols:
             conn.execute(

@@ -51,6 +51,10 @@ class PropertyConfig(Base):
     calendar_year: Mapped[int] = mapped_column(Integer, default=2026)
     calendar_month_start: Mapped[int] = mapped_column(Integer, default=4)
     calendar_month_end: Mapped[int] = mapped_column(Integer, default=5)
+    # 0 = same year as calendar_year (older rows)
+    calendar_end_year: Mapped[int] = mapped_column(Integer, default=0)
+    # True = calendar shows the months the events fall in
+    calendar_auto: Mapped[bool] = mapped_column(Boolean, default=True)
     admin_passcode_hash: Mapped[str] = mapped_column(String(255), default="")
     client_passcode_hash: Mapped[str] = mapped_column(String(255), default="")
     listing_parties_json: Mapped[str] = mapped_column(Text, default="")

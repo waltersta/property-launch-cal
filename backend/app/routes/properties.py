@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -55,6 +57,7 @@ def create_property(
     admin_hash = first.admin_passcode_hash if first else hash_passcode("rainbow")
 
     agent_id = ensure_super_agent(db).id if ctx.is_super_admin else ctx.agent_id
+    today = date.today()
 
     cfg = PropertyConfig(
         agent_id=agent_id,
@@ -69,9 +72,11 @@ def create_property(
         timezone="America/Los_Angeles",
         notifications_enabled=True,
         notify_email=first.notify_email if first else "",
-        calendar_year=2026,
-        calendar_month_start=4,
-        calendar_month_end=5,
+        calendar_year=today.year,
+        calendar_month_start=today.month - 1,
+        calendar_end_year=today.year + (1 if today.month == 12 else 0),
+        calendar_month_end=today.month % 12,
+        calendar_auto=True,
         admin_passcode_hash=admin_hash,
     )
     set_client_passcode(cfg, body.client_passcode)

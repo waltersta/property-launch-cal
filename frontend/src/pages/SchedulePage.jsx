@@ -25,6 +25,8 @@ import AdminUnlockDialog from '@/components/schedule/AdminUnlockDialog'
 import ClientShareUnlockDialog from '@/components/schedule/ClientShareUnlockDialog'
 import ListingAdminPanel from '@/components/schedule/ListingAdminPanel'
 import ListingSettingsPanel from '@/components/schedule/ListingSettingsPanel'
+import CalendarMonthsPanel from '@/components/schedule/CalendarMonthsPanel'
+import { calendarHeading, computeCalendarMonths } from '@/lib/calendarMonths'
 import { eventPresetsFromConfig, categoryPresetsFromConfig } from '@/lib/eventPresets'
 import { computeMilestone, milestoneHeroSuffix } from '@/lib/milestone'
 import NotesSection from '@/components/schedule/NotesSection'
@@ -196,17 +198,7 @@ export default function SchedulePage() {
     return upcoming.find((e) => e.date >= today) || upcoming[0]
   }, [events])
 
-  const calendarMonths = useMemo(() => {
-    if (!config) return []
-    const year = config.calendar_year || 2026
-    const start = config.calendar_month_start ?? 4
-    const end = config.calendar_month_end ?? 5
-    const months = []
-    for (let m = start; m <= end; m++) {
-      months.push({ year, month: m })
-    }
-    return months
-  }, [config])
+  const calendarMonths = useMemo(() => computeCalendarMonths(config, events), [config, events])
 
   const lastModifiedAt = useMemo(
     () => scheduleLastModified(events, notes, config?.updated_at),
@@ -493,7 +485,7 @@ export default function SchedulePage() {
       >
         <div className="w-full max-w-7xl mx-auto px-6 sm:px-10 pb-10 sm:pb-14 pt-24">
           <p className="overline text-white/70 mb-3">
-            {config?.schedule_type_label || 'Listing schedule'} · {config?.calendar_year || new Date().getFullYear()}
+            {config?.schedule_type_label || 'Listing schedule'} · {calendarMonths[0]?.year || new Date().getFullYear()}
             {!isShare && adminMode && isAdmin && (
               <span className="ml-3 border border-white/30 px-2 py-0.5">Admin</span>
             )}
@@ -657,9 +649,7 @@ export default function SchedulePage() {
         )}
         <p className="section-subhead text-zinc-400 mb-2">01 — Calendar</p>
         <h2 className="section-heading mb-2">
-          {calendarMonths.length >= 2
-            ? `${calendarMonths[0] && new Date(calendarMonths[0].year, calendarMonths[0].month).toLocaleString('en-US', { month: 'long' })} & ${calendarMonths[calendarMonths.length - 1] && new Date(calendarMonths[calendarMonths.length - 1].year, calendarMonths[calendarMonths.length - 1].month).toLocaleString('en-US', { month: 'long' })} ${calendarMonths[0]?.year}`
-            : 'Schedule'}
+          {calendarHeading(calendarMonths)}
         </h2>
         <div className="font-body text-zinc-500 mb-6 text-sm space-y-1">
           <p className="inline-flex items-center gap-1.5">
@@ -769,6 +759,12 @@ export default function SchedulePage() {
       {isAdmin && adminMode && !isShare && config && (
         <section className="max-w-7xl mx-auto px-6 sm:px-10 pt-10 pb-12 sm:pb-16 border-t border-zinc-200">
           <p className="section-subhead text-zinc-500 mb-2">05 — Settings</p>
+          <CalendarMonthsPanel
+            propertySlug={config.property_slug}
+            config={config}
+            autoMonths={computeCalendarMonths({ ...config, calendar_auto: true }, events)}
+            onSaved={load}
+          />
           <ListingSettingsPanel
             propertySlug={config.property_slug}
             config={config}

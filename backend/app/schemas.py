@@ -49,6 +49,8 @@ class ConfigOut(BaseModel):
     calendar_year: int
     calendar_month_start: int
     calendar_month_end: int
+    calendar_end_year: int = 0
+    calendar_auto: bool = True
     listing_parties: ListingParties = Field(default_factory=ListingParties)
     updated_at: str = ""
 
@@ -74,6 +76,8 @@ class ConfigUpdate(BaseModel):
     calendar_year: int | None = None
     calendar_month_start: int | None = None
     calendar_month_end: int | None = None
+    calendar_end_year: int | None = None
+    calendar_auto: bool | None = None
     listing_parties: ListingParties | None = None
 
 

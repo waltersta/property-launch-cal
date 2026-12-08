@@ -27,6 +27,8 @@ def config_to_out(cfg: PropertyConfig) -> ConfigOut:
         calendar_year=cfg.calendar_year,
         calendar_month_start=cfg.calendar_month_start,
         calendar_month_end=cfg.calendar_month_end,
+        calendar_end_year=cfg.calendar_end_year or cfg.calendar_year,
+        calendar_auto=True if cfg.calendar_auto is None else bool(cfg.calendar_auto),
         listing_parties=parse_listing_parties(cfg.listing_parties_json),
         updated_at=cfg.updated_at or "",
     )

@@ -81,6 +81,21 @@ def update_config(
         cfg.category_presets_json = dump_category_presets(items)
     if "deal_type" in data and data["deal_type"] not in ("listing", "purchase"):
         data.pop("deal_type")
+    for key in ("calendar_month_start", "calendar_month_end"):
+        if key in data and data[key] is not None and not 0 <= data[key] <= 11:
+            raise HTTPException(status_code=400, detail="Month must be 0–11")
+    for key in ("calendar_year", "calendar_end_year"):
+        if key in data and data[key] is not None and not 2000 <= data[key] <= 2100:
+            raise HTTPException(status_code=400, detail="Year out of range")
+    start_year = data.get("calendar_year", cfg.calendar_year)
+    end_year = data.get("calendar_end_year", cfg.calendar_end_year) or start_year
+    start_month = data.get("calendar_month_start", cfg.calendar_month_start)
+    end_month = data.get("calendar_month_end", cfg.calendar_month_end)
+    if (end_year, end_month) < (start_year, start_month):
+        raise HTTPException(status_code=400, detail="Last month is before first month")
+    for key in ("calendar_year", "calendar_end_year", "calendar_month_start", "calendar_month_end", "calendar_auto"):
+        if key in data and data[key] is None:
+            data.pop(key)
     for key, value in data.items():
         setattr(cfg, key, value)
     cfg.updated_at = utcnow().isoformat()
