@@ -199,7 +199,7 @@ export default function SchedulePage() {
     setDealsLoading(true)
     try {
       const rows = await api.listProperties()
-      setDealCalendars(rows || [])
+      setDealCalendars([...(rows || [])].sort((a, b) => b.id - a.id))
     } catch {
       toast.error('Could not load deal calendars')
     } finally {
@@ -539,7 +539,7 @@ export default function SchedulePage() {
               </h1>
             )}
             {isAdmin && !isShare && showDealMenu && (
-              <div className="absolute left-0 mt-2 min-w-[260px] max-h-64 overflow-auto border border-zinc-300 bg-white shadow-lg z-30">
+              <div className="absolute left-0 mt-2 min-w-[260px] max-h-80 overflow-auto border border-zinc-300 bg-white shadow-lg z-50">
                 {dealsLoading ? (
                   <p className="px-3 py-2 text-sm text-zinc-500">Loading deals…</p>
                 ) : (
