@@ -33,7 +33,7 @@ class ConfigOut(BaseModel):
     client_auth_required: bool = False
     property_name: str
     tagline: str
-    schedule_type_label: str = "Listing schedule"
+    schedule_type_label: str = "Transaction schedule"
     create_property_label: str = "New listing"
     schedule_email_intro: str = ""
     launch_date_label: str
@@ -174,6 +174,14 @@ class AdminVerifyIn(BaseModel):
     token: str
 
 
+class SiteBrandOut(BaseModel):
+    header_image_url: str
+
+
+class SiteBrandUpdate(BaseModel):
+    header_image_url: str
+
+
 class AdminVerifyOut(BaseModel):
     valid: bool
     admin_token: str | None = None
@@ -232,7 +240,7 @@ class PropertyCreate(BaseModel):
     property_name: str
     property_slug: str | None = None
     tagline: str = "New Listing"
-    schedule_type_label: str = "Listing schedule"
+    schedule_type_label: str = "Transaction schedule"
     create_property_label: str = "New listing"
     client_passcode: str | None = None
     listing_parties: ListingParties | None = None
@@ -419,3 +427,42 @@ class DocumentRequestIn(BaseModel):
     cc: str = ""
     subject: str
     body: str
+
+
+ImportMode = Literal["merge", "replace"]
+
+
+class ImportEventDraft(BaseModel):
+    title: str
+    description: str = ""
+    category: str = "general"
+    status: str = "confirmed"
+    date: str | None = None
+    end_date: str | None = None
+    time: str | None = None
+    end_time: str | None = None
+    date_options: list[str] = Field(default_factory=list)
+    pick_owner: str | None = None
+    assigned_to: str | None = None
+    assigned_phone: str | None = None
+    assigned_email: str | None = None
+    visibility: Visibility = "public"
+    completed: bool = False
+
+
+class TimelineImportParseIn(BaseModel):
+    text: str = ""
+    image_base64: str | None = None
+    timezone: str | None = None
+
+
+class TimelineImportParseOut(BaseModel):
+    events: list[ImportEventDraft]
+    notes: str = ""
+    source: str = "none"
+
+
+class TimelineImportApplyIn(BaseModel):
+    events: list[ImportEventDraft]
+    mode: ImportMode = "merge"
+    update_calendar_range: bool = True

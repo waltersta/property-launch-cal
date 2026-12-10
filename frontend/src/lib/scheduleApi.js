@@ -198,6 +198,11 @@ const api = {
 
   getAgentMe: () => axios.get(`${API}/agents/me`, { headers: adminHeaders() }).then((r) => r.data),
 
+  getSiteBrand: () => axios.get(`${API}/admin/site-brand`, { headers: adminHeaders() }).then((r) => r.data),
+
+  updateSiteBrand: (data) =>
+    axios.put(`${API}/admin/site-brand`, data, { headers: adminHeaders() }).then((r) => r.data),
+
   betaInvite: (data) =>
     axios.post(`${API}/agents/beta-invite`, data, { headers: adminHeaders() }).then((r) => r.data),
 
@@ -205,6 +210,22 @@ const api = {
 
   completeOnboarding: () =>
     axios.post(`${API}/agents/onboarding-complete`, {}, { headers: adminHeaders() }).then((r) => r.data),
+
+  parseTimelineImport: (propertySlug, data) =>
+    axios
+      .post(`${API}/events/import/parse`, data, {
+        params: listingParams(propertySlug),
+        headers: adminHeaders(),
+      })
+      .then((r) => r.data),
+
+  applyTimelineImport: (propertySlug, data) =>
+    axios
+      .post(`${API}/events/import/apply`, data, {
+        params: listingParams(propertySlug),
+        headers: adminHeaders(),
+      })
+      .then((r) => r.data),
 }
 
 export const CATEGORIES = DEFAULT_CATEGORY_PRESETS
