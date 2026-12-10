@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Lock } from 'lucide-react'
 import {
-  HOLIDAYS,
+  holidayName,
   MONTHS,
   DOW,
   buildMonthGrid,
@@ -209,7 +209,7 @@ export default function MonthCalendar({
         ))}
         {cells.map(({ date, inMonth }) => {
           const iso = isoDate(date)
-          const holiday = inMonth ? HOLIDAYS[iso] : null
+          const holiday = inMonth ? holidayName(iso) : null
           const dayEvents = inMonth ? eventsOnDate(events, iso) : []
           const hasEvents = dayEvents.length > 0
           const awaiting = dayEvents.some((e) => e.status === 'awaiting_pick')

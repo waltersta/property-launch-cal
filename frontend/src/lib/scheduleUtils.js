@@ -1,18 +1,41 @@
-export const HOLIDAYS = {
-  '2026-01-01': "New Year's Day",
-  '2026-01-19': 'MLK Day',
-  '2026-02-16': "Presidents' Day",
-  '2026-05-10': "Mother's Day",
-  '2026-05-25': 'Memorial Day',
-  '2026-06-19': 'Juneteenth',
-  '2026-06-21': "Father's Day",
-  '2026-07-03': 'Independence Day (obs.)',
-  '2026-07-04': 'Independence Day',
-  '2026-09-07': 'Labor Day',
-  '2026-10-12': 'Columbus Day',
-  '2026-11-11': 'Veterans Day',
-  '2026-11-26': 'Thanksgiving',
-  '2026-12-25': 'Christmas Day',
+// US federal holidays on their actual dates. Same rule as backend/app/deadlines.py
+// (federal_holidays), which moves day-count deadlines to the next business day.
+function nthWeekday(year, month, weekday, n) {
+  const first = new Date(year, month, 1)
+  return 1 + ((weekday - first.getDay() + 7) % 7) + (n - 1) * 7
+}
+
+function lastWeekday(year, month, weekday) {
+  const last = new Date(year, month + 1, 0)
+  return last.getDate() - ((last.getDay() - weekday + 7) % 7)
+}
+
+const holidayCache = new Map()
+
+export function federalHolidays(year) {
+  if (holidayCache.has(year)) return holidayCache.get(year)
+  const pad = (n) => String(n).padStart(2, '0')
+  const at = (month, day) => `${year}-${pad(month + 1)}-${pad(day)}`
+  const map = {
+    [at(0, 1)]: 'New Year’s Day',
+    [at(0, nthWeekday(year, 0, 1, 3))]: 'Martin Luther King Jr. Day',
+    [at(1, nthWeekday(year, 1, 1, 3))]: 'Presidents’ Day',
+    [at(4, lastWeekday(year, 4, 1))]: 'Memorial Day',
+    [at(5, 19)]: 'Juneteenth',
+    [at(6, 4)]: 'Independence Day',
+    [at(8, nthWeekday(year, 8, 1, 1))]: 'Labor Day',
+    [at(9, nthWeekday(year, 9, 1, 2))]: 'Columbus Day',
+    [at(10, 11)]: 'Veterans Day',
+    [at(10, nthWeekday(year, 10, 4, 4))]: 'Thanksgiving',
+    [at(11, 25)]: 'Christmas Day',
+  }
+  holidayCache.set(year, map)
+  return map
+}
+
+export function holidayName(iso) {
+  if (!iso) return null
+  return federalHolidays(Number(iso.slice(0, 4)))[iso] || null
 }
 
 export const MONTHS = [
