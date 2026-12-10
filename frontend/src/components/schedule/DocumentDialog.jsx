@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { DOCUMENT_SOURCES, DOCUMENT_STATUSES, SIGNER_ROLES } from '@/lib/scheduleApi'
 import ContactPicker from '@/components/tx/ContactPicker'
 import { contactLabel } from '@/lib/txApi'
+import StarterCheckbox from '@/components/tx/StarterCheckbox'
 
 const empty = {
   name: '',
@@ -28,8 +29,9 @@ function todayIso() {
 
 const selectClass = 'mt-1 w-full border border-zinc-300 px-3 py-2 text-sm bg-white'
 
-export default function DocumentDialog({ open, onOpenChange, initial, onSubmit, onRemoveFile, contacts = [] }) {
+export default function DocumentDialog({ open, onOpenChange, initial, onSubmit, onRemoveFile, contacts = [], dealType = 'listing' }) {
   const [form, setForm] = useState(empty)
+  const [addToStarter, setAddToStarter] = useState(false)
   const [file, setFile] = useState(null)
   const [saving, setSaving] = useState(false)
   const fileRef = useRef(null)
@@ -37,6 +39,7 @@ export default function DocumentDialog({ open, onOpenChange, initial, onSubmit, 
   useEffect(() => {
     if (!open) return
     setFile(null)
+    setAddToStarter(false)
     setForm(
       initial
         ? {
@@ -104,6 +107,7 @@ export default function DocumentDialog({ open, onOpenChange, initial, onSubmit, 
           notes: form.notes.trim(),
         },
         file,
+        { addToStarter: !initial && addToStarter },
       )
     } finally {
       setSaving(false)
@@ -332,6 +336,8 @@ export default function DocumentDialog({ open, onOpenChange, initial, onSubmit, 
             />
             Client can see this document
           </label>
+
+          {!initial && <StarterCheckbox checked={addToStarter} onChange={setAddToStarter} dealType={dealType} />}
 
           <DialogFooter>
             <Button type="button" variant="outline" className="rounded-none" onClick={() => onOpenChange(false)}>

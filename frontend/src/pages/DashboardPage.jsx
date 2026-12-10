@@ -488,7 +488,7 @@ export default function DashboardPage() {
     )
   }
 
-  const listings = (rows || []).map((r) => ({ slug: r.slug, name: r.name }))
+  const listings = (rows || []).map((r) => ({ slug: r.slug, name: r.name, deal_type: r.deal_type }))
 
   return (
     <div className="min-h-screen bg-white">

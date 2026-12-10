@@ -3,42 +3,66 @@ import { Copy, Inbox, Paperclip, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import tx, { errorText } from '@/lib/txApi'
 import { Button } from '@/components/ui/button'
+import NewDocumentDialog from '@/components/tx/NewDocumentDialog'
 
 function when(iso) {
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
 
-// Emailed attachments waiting to be filed to a document.
-export default function InboxPanel({ address, items, documents, onChanged, listings = null }) {
-  const [choice, setChoice] = useState({})
+const NEW = '__new'
+const selectClass = 'h-8 border border-zinc-300 bg-white px-2 text-sm max-w-[260px]'
 
-  const fileItem = async (item) => {
-    const pick = choice[item.id] || {}
-    const target = pick.document || ''
-    const body = { property: pick.property || undefined }
-    if (target === '__new') {
-      const name = window.prompt('Name of the new document', item.file_name.replace(/\.[^.]+$/, ''))
-      if (!name) return
-      body.new_document_name = name
-    } else if (target) {
-      body.document_id = target
-      const doc = documents.find((d) => d.id === target)
-      if (doc?.file_name) {
-        if (!window.confirm(`“${doc.name}” already has “${doc.file_name}”. Replace it?`)) return
-        body.replace = true
-      }
-    } else {
-      toast.error('Choose a document')
-      return
+// Emailed attachments waiting to be filed to a document.
+// listings: on the Dashboard, for emails that matched no listing ([{slug, name, deal_type}]).
+export default function InboxPanel({ address, items, documents, onChanged, listings = null, dealType = 'listing' }) {
+  const [choice, setChoice] = useState({})
+  const [naming, setNaming] = useState(null) // { item, slug, dealType }
+
+  const pick = (item, patch) => setChoice((c) => ({ ...c, [item.id]: { ...c[item.id], ...patch } }))
+  const baseName = (item) => item.file_name.replace(/\.[^.]+$/, '')
+
+  const startNew = (item, slug = null, type = dealType) => setNaming({ item, slug, dealType: type })
+
+  const fileToExisting = async (item) => {
+    const target = choice[item.id]?.document
+    if (!target) return toast.error('Choose a document')
+    if (target === NEW) return startNew(item)
+    const doc = documents.find((d) => d.id === target)
+    const body = { document_id: target }
+    if (doc?.file_name) {
+      if (!window.confirm(`“${doc.name}” already has “${doc.file_name}”. Replace it?`)) return
+      body.replace = true
     }
     try {
       await tx.fileInboxItem(item.id, body)
-      toast.success('Filed')
+      toast.success(`Filed to “${doc?.name}”`)
       onChanged()
     } catch (err) {
       toast.error(errorText(err, 'Could not file'))
     }
+  }
+
+  const fileToNew = async ({ name, addToStarter }) => {
+    const { item, slug, dealType: type } = naming
+    try {
+      await tx.fileInboxItem(item.id, { new_document_name: name, ...(slug ? { property: slug } : {}) })
+    } catch (err) {
+      toast.error(errorText(err, 'Could not file'))
+      return
+    }
+    let note = ''
+    if (addToStarter) {
+      try {
+        const r = await tx.addStarterItem(type, { name, supplied_by: '', signers: [] })
+        note = r.added ? ' and added to the starter list' : ' (already on the starter list)'
+      } catch (err) {
+        note = `. Not added to the starter list: ${errorText(err, 'error')}`
+      }
+    }
+    toast.success(`Filed as “${name}”${note}`)
+    setNaming(null)
+    onChanged()
   }
 
   if (!address && !items.length) return null
@@ -78,42 +102,34 @@ export default function InboxPanel({ address, items, documents, onChanged, listi
                   {item.subject ? ` · “${item.subject}”` : ''}
                 </p>
               </div>
-              {item.file_name && (
-                <>
-                  {listings && (
-                    <select className="h-8 border border-zinc-300 bg-white px-2 text-sm" value={choice[item.id]?.property || ''}
-                      onChange={(e) => setChoice({ ...choice, [item.id]: { ...choice[item.id], property: e.target.value } })}>
-                      <option value="">Listing…</option>
+              {item.file_name &&
+                (listings ? (
+                  <>
+                    <select aria-label="Listing" className={selectClass} value={choice[item.id]?.property || ''}
+                      onChange={(e) => pick(item, { property: e.target.value })}>
+                      <option value="" disabled hidden>Choose a listing</option>
                       {listings.map((l) => <option key={l.slug} value={l.slug}>{l.name}</option>)}
                     </select>
-                  )}
-                  {!listings && (
-                    <select className="h-8 border border-zinc-300 bg-white px-2 text-sm max-w-[260px]" value={choice[item.id]?.document || ''}
-                      onChange={(e) => setChoice({ ...choice, [item.id]: { ...choice[item.id], document: e.target.value } })}>
-                      <option value="">File to document…</option>
-                      {documents.map((d) => <option key={d.id} value={d.id}>{d.name}{d.file_name ? ' (has a file)' : ''}</option>)}
-                      <option value="__new">New document…</option>
-                    </select>
-                  )}
-                  {listings ? (
-                    <Button size="sm" variant="outline" className="rounded-none h-8 text-xs" onClick={async () => {
+                    <Button size="sm" variant="outline" className="rounded-none h-8 text-xs" onClick={() => {
                       const slug = choice[item.id]?.property
                       if (!slug) return toast.error('Choose a listing')
-                      const name = window.prompt('Name of the new document', item.file_name.replace(/\.[^.]+$/, ''))
-                      if (!name) return
-                      try {
-                        await tx.fileInboxItem(item.id, { property: slug, new_document_name: name })
-                        toast.success('Filed')
-                        onChanged()
-                      } catch (err) {
-                        toast.error(errorText(err, 'Could not file'))
-                      }
+                      startNew(item, slug, listings.find((l) => l.slug === slug)?.deal_type || 'listing')
                     }}>File</Button>
-                  ) : (
-                    <Button size="sm" variant="outline" className="rounded-none h-8 text-xs" onClick={() => fileItem(item)}>File</Button>
-                  )}
-                </>
-              )}
+                  </>
+                ) : (
+                  <>
+                    <select aria-label="Document" className={selectClass} value={choice[item.id]?.document || ''}
+                      onChange={(e) => {
+                        if (e.target.value === NEW) return startNew(item)
+                        pick(item, { document: e.target.value })
+                      }}>
+                      <option value="" disabled hidden>Choose a document</option>
+                      {documents.map((d) => <option key={d.id} value={d.id}>{d.name}{d.file_name ? ' (has a file)' : ''}</option>)}
+                      <option value={NEW}>+ New document…</option>
+                    </select>
+                    <Button size="sm" variant="outline" className="rounded-none h-8 text-xs" onClick={() => fileToExisting(item)}>File</Button>
+                  </>
+                ))}
               <Button size="sm" variant="ghost" className="h-8 px-2 text-red-600" aria-label="Delete" onClick={async () => {
                 if (!window.confirm('Delete this emailed item?')) return
                 await tx.deleteInboxItem(item.id)
@@ -125,6 +141,13 @@ export default function InboxPanel({ address, items, documents, onChanged, listi
           ))}
         </ul>
       )}
+      <NewDocumentDialog
+        open={Boolean(naming)}
+        onOpenChange={(v) => !v && setNaming(null)}
+        defaultName={naming ? baseName(naming.item) : ''}
+        dealType={naming?.dealType}
+        onSubmit={fileToNew}
+      />
     </div>
   )
 }

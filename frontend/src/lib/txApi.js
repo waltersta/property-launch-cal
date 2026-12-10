@@ -84,6 +84,8 @@ const tx = {
   requestDocument: (id, body) =>
     axios.post(`${API}/documents/${id}/request`, body, { headers: adminHeaders() }).then(data),
   getStarterLists: () => axios.get(`${API}/documents/starter-lists`, { headers: adminHeaders() }).then(data),
+  addStarterItem: (dealType, item) =>
+    axios.post(`${API}/documents/starter-lists/${dealType}/items`, item, { headers: adminHeaders() }).then(data),
   saveStarterList: (dealType, items) =>
     axios.put(`${API}/documents/starter-lists/${dealType}`, items, { headers: adminHeaders() }).then(data),
 

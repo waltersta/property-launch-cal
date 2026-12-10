@@ -750,13 +750,26 @@ export default function SchedulePage() {
       <DocumentsSection
         documents={isShare ? documents.filter((d) => d.client_visible) : documents}
         isAdmin={isAdmin && adminMode && !isShare}
-        onSave={async (payload, existing, file) => {
+        onSave={async (payload, existing, file, opts) => {
           try {
             const saved = existing
               ? await api.updateDocument(existing.id, payload)
               : await api.createDocument(config.property_slug, payload)
             if (file) await api.uploadDocumentFile(saved.id, file)
-            toast.success(existing ? 'Document updated' : 'Document added')
+            let note = ''
+            if (opts?.addToStarter) {
+              try {
+                const r = await tx.addStarterItem(config.deal_type === 'purchase' ? 'purchase' : 'listing', {
+                  name: payload.name,
+                  supplied_by: payload.supplied_by,
+                  signers: payload.signers.map((s) => s.role),
+                })
+                note = r.added ? ' and added to the starter list' : ' (already on the starter list)'
+              } catch (err) {
+                note = `. Not added to the starter list: ${errorText(err, 'error')}`
+              }
+            }
+            toast.success((existing ? 'Document updated' : 'Document added') + note)
             await loadListingData(config.property_slug)
             return true
           } catch (err) {
@@ -823,6 +836,7 @@ export default function SchedulePage() {
         inbox={inbox}
         contacts={contacts}
         propertyName={config?.property_name || ''}
+        dealType={config?.deal_type === 'purchase' ? 'purchase' : 'listing'}
         agentName={agentProfile?.agent?.name || ''}
       />
 

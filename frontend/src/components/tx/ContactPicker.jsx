@@ -14,7 +14,7 @@ export default function ContactPicker({ contacts, onPick, label = 'Fill from con
       }}
       className="h-8 border border-zinc-300 bg-white px-2 text-xs font-body text-zinc-600 max-w-full"
     >
-      <option value="">{label}…</option>
+      <option value="" disabled hidden>{label}</option>
       {sorted.map((c) => (
         <option key={c.id} value={c.id}>
           {contactLabel(c)}

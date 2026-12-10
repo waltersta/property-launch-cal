@@ -308,6 +308,27 @@ def put_starter_list(deal_type: str, items: list[dict], db: Session = Depends(ge
     return saved
 
 
+@router.post("/starter-lists/{deal_type}/items")
+def add_starter_item(deal_type: str, item: dict, db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    """Add one document to a starter list, unless a document with that name is already on it."""
+    from ..auth import assert_super_admin
+    from ..documents import save_starter_list, starter_list
+
+    assert_super_admin(ctx)
+    if deal_type not in ("listing", "purchase"):
+        raise HTTPException(status_code=400, detail="Deal type must be listing or purchase")
+    name = str(item.get("name") or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Name required")
+    items = starter_list(db, deal_type)
+    if any(x["name"].lower() == name.lower() for x in items):
+        return {"added": False, "items": items}
+    saved = save_starter_list(db, deal_type, items + [{**item, "name": name}])
+    log_activity(db, None, actor_name(db, ctx), "settings", f"Added “{name}” to the {deal_type} starter list")
+    db.commit()
+    return {"added": True, "items": saved}
+
+
 def _split_addresses(value: str) -> list[str]:
     import re
 

@@ -66,6 +66,7 @@ export default function DocumentsSection({
   contacts = [],
   propertyName = '',
   agentName = '',
+  dealType = 'listing',
 }) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -131,7 +132,7 @@ export default function DocumentsSection({
       </div>
 
       {isAdmin && inbox && (
-        <InboxPanel address={inbox.address} items={inbox.items} documents={documents} onChanged={onInboxChanged} />
+        <InboxPanel address={inbox.address} items={inbox.items} documents={documents} onChanged={onInboxChanged} dealType={dealType} />
       )}
 
       <div className="overflow-x-auto border border-zinc-200">
@@ -266,6 +267,7 @@ export default function DocumentsSection({
 
       <DocumentDialog
         contacts={contacts}
+        dealType={dealType}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         initial={editing}
@@ -273,8 +275,8 @@ export default function DocumentsSection({
           const updated = await onRemoveFile(doc)
           if (updated) setEditing(updated)
         }}
-        onSubmit={async (payload, file) => {
-          const ok = await onSave(payload, editing, file)
+        onSubmit={async (payload, file, opts) => {
+          const ok = await onSave(payload, editing, file, opts)
           if (ok !== false) {
             setDialogOpen(false)
             setEditing(null)
