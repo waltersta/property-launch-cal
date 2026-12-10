@@ -87,6 +87,19 @@ def _sender_allowed(sender: str) -> bool:
     return any(addr == a or (a.startswith("@") and addr.endswith(a)) for a in allowed)
 
 
+def _for_our_domain(to_list: list[str]) -> bool:
+    domain = inbound_domain()
+    if not domain:
+        return True
+    for raw in to_list:
+        addr = raw.lower()
+        if "<" in addr and ">" in addr:
+            addr = addr[addr.find("<") + 1 : addr.find(">")]
+        if addr.strip().endswith("@" + domain):
+            return True
+    return False
+
+
 def _property_for(db: Session, to_list: list[str]) -> tuple[PropertyConfig | None, str]:
     domain = inbound_domain()
     for raw in to_list:
@@ -114,7 +127,12 @@ def process_received(data: dict) -> None:
         if not _sender_allowed(sender):
             logger.info("Inbound email from %s ignored (not an allowed sender)", sender)
             return
-        cfg, to_addr = _property_for(db, list(data.get("to") or []) + list(data.get("received_for") or []))
+        recipients = list(data.get("to") or []) + list(data.get("received_for") or [])
+        if not _for_our_domain(recipients):
+            # Resend sends every received email to every webhook in the account.
+            logger.info("Inbound email %s is not for %s; ignored", email_id, inbound_domain())
+            return
+        cfg, to_addr = _property_for(db, recipients)
         subject = data.get("subject") or ""
         body_text = ""
         try:
