@@ -99,6 +99,7 @@ const tx = {
   // history, dashboard, export
   listActivity: (slug) => axios.get(`${API}/activity`, { params: p(slug), headers: adminHeaders() }).then(data),
   dashboard: () => axios.get(`${API}/dashboard`, { headers: adminHeaders() }).then(data),
+  allCalendar: () => axios.get(`${API}/calendar/all`, { headers: adminHeaders() }).then(data),
   exportClosingFile: (slug) => download(`${API}/export`, p(slug), `${slug}-closing-file.zip`),
 
   // jobs

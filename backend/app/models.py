@@ -70,6 +70,7 @@ class PropertyConfig(Base):
     initial_deposit: Mapped[str] = mapped_column(String(64), default="")
     roll_to_business_day: Mapped[bool] = mapped_column(Boolean, default=False)
     reminders_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)  # off when the deal closes or ends
     admin_passcode_hash: Mapped[str] = mapped_column(String(255), default="")
     client_passcode_hash: Mapped[str] = mapped_column(String(255), default="")
     listing_parties_json: Mapped[str] = mapped_column(Text, default="")

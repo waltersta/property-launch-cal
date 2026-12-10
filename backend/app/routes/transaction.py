@@ -64,6 +64,7 @@ def dashboard(db: Session = Depends(get_db), ctx=Depends(require_admin)):
             "slug": cfg.property_slug,
             "name": cfg.property_name,
             "deal_type": cfg.deal_type or "listing",
+            "active": cfg.active is not False,
             "acceptance_date": cfg.acceptance_date,
             "updated_at": cfg.updated_at,
             "next_deadline": {"name": nxt.name, "due_on": nxt.due_on, "days": (date.fromisoformat(nxt.due_on) - today).days} if nxt else None,
@@ -77,6 +78,22 @@ def dashboard(db: Session = Depends(get_db), ctx=Depends(require_admin)):
             "inbox": _inbox_count(db, cfg.id),
         })
     return out
+
+
+@router.get("/calendar/all")
+def all_listings_calendar(db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    """Events of every active listing this admin can see, for one combined calendar."""
+    from ..serializers import event_to_out
+
+    listings = [c for c in property_query_for_admin(db, ctx).order_by(PropertyConfig.id).all() if c.active is not False]
+    out = []
+    for cfg in listings:
+        for ev in db.query(Event).filter(Event.property_id == cfg.id).all():
+            row = event_to_out(ev).model_dump()
+            row["property_slug"] = cfg.property_slug
+            row["property_name"] = cfg.property_name
+            out.append(row)
+    return {"listings": [{"slug": c.property_slug, "name": c.property_name, "id": c.id} for c in listings], "events": out}
 
 
 def _safe(name: str) -> str:

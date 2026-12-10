@@ -126,6 +126,7 @@ def _migrate_sqlite_columns(engine) -> None:
             ("initial_deposit", "VARCHAR(64) DEFAULT ''"),
             ("roll_to_business_day", "BOOLEAN DEFAULT 0"),
             ("reminders_enabled", "BOOLEAN DEFAULT 1"),
+            ("active", "BOOLEAN DEFAULT 1"),
         ):
             if col not in cols:
                 conn.execute(text(f"ALTER TABLE property_config ADD COLUMN {col} {ddl}"))

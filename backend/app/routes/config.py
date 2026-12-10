@@ -97,7 +97,7 @@ def update_config(
     end_month = data.get("calendar_month_end", cfg.calendar_month_end)
     if (end_year, end_month) < (start_year, start_month):
         raise HTTPException(status_code=400, detail="Last month is before first month")
-    for key in ("calendar_year", "calendar_end_year", "calendar_month_start", "calendar_month_end", "calendar_auto", "roll_to_business_day", "reminders_enabled", "purchase_price", "initial_deposit"):
+    for key in ("calendar_year", "calendar_end_year", "calendar_month_start", "calendar_month_end", "calendar_auto", "roll_to_business_day", "reminders_enabled", "active", "purchase_price", "initial_deposit"):
         if key in data and data[key] is None:
             data.pop(key)
     changed = sorted(k for k, v in data.items() if getattr(cfg, k, None) != v)

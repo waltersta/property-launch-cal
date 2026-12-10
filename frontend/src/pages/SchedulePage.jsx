@@ -925,6 +925,26 @@ export default function SchedulePage() {
             autoMonths={computeCalendarMonths({ ...config, calendar_auto: true }, events)}
             onSaved={load}
           />
+          <label className="flex items-center gap-3 border border-zinc-200 bg-zinc-50 p-4 mb-3 text-sm font-body text-zinc-800">
+            <Switch
+              checked={config.active !== false}
+              onCheckedChange={async (on) => {
+                try {
+                  await api.updateConfig(config.property_slug, { active: on })
+                  toast.success(on ? 'Listing is active' : 'Listing is closed')
+                  load()
+                } catch {
+                  toast.error('Could not save')
+                }
+              }}
+            />
+            <span>
+              <span className="font-medium">Active</span>
+              <span className="block text-xs text-zinc-500">
+                Turn off when the deal closes or ends. Closed listings are left off the Dashboard calendar and listing table.
+              </span>
+            </span>
+          </label>
           <label className="flex items-center gap-3 border border-zinc-200 bg-zinc-50 p-4 mb-6 text-sm font-body text-zinc-800">
             <Switch
               checked={config.reminders_enabled !== false}

@@ -6,6 +6,7 @@ import { ADMIN_KEY } from '@/lib/scheduleApi'
 import { getAgentProfile } from '@/lib/agentAuth'
 import tx, { CONTACT_ROLES, contactLabel, errorText, shortDate } from '@/lib/txApi'
 import InboxPanel from '@/components/tx/InboxPanel'
+import AllListingsCalendar from '@/components/tx/AllListingsCalendar'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -49,6 +50,7 @@ function ListingsTable({ rows, onOpen }) {
                     {r.name}
                   </button>
                   <p className="text-xs text-zinc-500">
+                    {r.active === false && <span className="text-zinc-700 font-medium">Closed · </span>}
                     {r.deal_type === 'purchase' ? 'Purchase' : 'Listing'}
                     {r.acceptance_date ? ` · accepted ${shortDate(r.acceptance_date)}` : ''}
                   </p>
@@ -455,11 +457,18 @@ export default function DashboardPage() {
   const [contacts, setContacts] = useState([])
   const [unmatched, setUnmatched] = useState([])
   const [starter, setStarter] = useState(null)
+  const [calendar, setCalendar] = useState(null)
+  const [showClosed, setShowClosed] = useState(false)
 
   const load = useCallback(async () => {
     try {
-      const [dash, cts] = await Promise.all([tx.dashboard(), tx.listContacts().catch(() => [])])
+      const [dash, cts, cal] = await Promise.all([
+        tx.dashboard(),
+        tx.listContacts().catch(() => []),
+        tx.allCalendar().catch(() => ({ listings: [], events: [] })),
+      ])
       setRows(dash)
+      setCalendar(cal)
       setContacts(cts)
     } catch (err) {
       toast.error(errorText(err, 'Could not load dashboard'))
@@ -489,6 +498,9 @@ export default function DashboardPage() {
   }
 
   const listings = (rows || []).map((r) => ({ slug: r.slug, name: r.name, deal_type: r.deal_type }))
+  const open = (slug) => navigate(`/?property=${encodeURIComponent(slug)}`)
+  const closedCount = (rows || []).filter((r) => r.active === false).length
+  const shownRows = (rows || []).filter((r) => showClosed || r.active !== false)
 
   return (
     <div className="min-h-screen bg-white">
@@ -509,10 +521,33 @@ export default function DashboardPage() {
       </div>
 
       <section className="max-w-7xl mx-auto px-6 sm:px-10 pb-10">
+        <p className="section-subhead text-zinc-400 mb-2">Calendar</p>
+        <h2 className="font-display text-2xl font-light mb-1">All active listings</h2>
+        <p className="font-body text-zinc-500 text-sm mb-4">Each listing has its own color. Click an event to open its listing.</p>
+        {calendar === null ? (
+          <p className="text-sm text-zinc-500 font-body">Loading…</p>
+        ) : (
+          <AllListingsCalendar data={calendar} onOpen={open} />
+        )}
+      </section>
+
+      <section className={section}>
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+          <div>
+            <p className="section-subhead text-zinc-400 mb-2">Listings</p>
+            <h2 className="font-display text-2xl font-light">{showClosed ? 'All listings' : 'Active listings'}</h2>
+          </div>
+          {closedCount > 0 && (
+            <label className="flex items-center gap-2 text-sm font-body text-zinc-700">
+              <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
+              Show closed listings ({closedCount})
+            </label>
+          )}
+        </div>
         {rows === null ? (
           <p className="text-sm text-zinc-500 font-body">Loading…</p>
         ) : (
-          <ListingsTable rows={rows} onOpen={(slug) => navigate(`/?property=${encodeURIComponent(slug)}`)} />
+          <ListingsTable rows={shownRows} onOpen={open} />
         )}
       </section>
 

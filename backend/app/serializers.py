@@ -42,6 +42,7 @@ def config_to_out(cfg: PropertyConfig, *, header_image_url: str) -> ConfigOut:
         initial_deposit=cfg.initial_deposit or "",
         roll_to_business_day=bool(cfg.roll_to_business_day),
         reminders_enabled=True if cfg.reminders_enabled is None else bool(cfg.reminders_enabled),
+        active=True if cfg.active is None else bool(cfg.active),
         listing_parties=parse_listing_parties(cfg.listing_parties_json),
         updated_at=cfg.updated_at or "",
     )

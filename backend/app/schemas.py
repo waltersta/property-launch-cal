@@ -56,6 +56,7 @@ class ConfigOut(BaseModel):
     initial_deposit: str = ""
     roll_to_business_day: bool = False
     reminders_enabled: bool = True
+    active: bool = True
     inbound_address: str = ""
     listing_parties: ListingParties = Field(default_factory=ListingParties)
     updated_at: str = ""
@@ -89,6 +90,7 @@ class ConfigUpdate(BaseModel):
     initial_deposit: str | None = None
     roll_to_business_day: bool | None = None
     reminders_enabled: bool | None = None
+    active: bool | None = None
     listing_parties: ListingParties | None = None
 
 
