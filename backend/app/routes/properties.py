@@ -36,9 +36,24 @@ def list_properties(
     db: Session = Depends(get_db),
     ctx=Depends(require_admin),
 ):
+    from sqlalchemy import func
+
+    from ..models import Activity, Deadline
+
     rows = property_query_for_admin(db, ctx).order_by(PropertyConfig.id).all()
+    ids = [r.id for r in rows]
+    touched = dict(db.query(Activity.property_id, func.max(Activity.at)).filter(Activity.property_id.in_(ids))
+                   .group_by(Activity.property_id).all())
+    due = dict(db.query(Deadline.property_id, func.min(Deadline.due_on))
+               .filter(Deadline.property_id.in_(ids), Deadline.done.is_(False), Deadline.due_on.isnot(None))
+               .group_by(Deadline.property_id).all())
     return [
-        PropertySummary(id=r.id, property_slug=r.property_slug, property_name=r.property_name)
+        PropertySummary(
+            id=r.id, property_slug=r.property_slug, property_name=r.property_name,
+            active=r.active is not False,
+            last_touched=max(touched.get(r.id) or "", r.updated_at or ""),
+            next_deadline_on=due.get(r.id),
+        )
         for r in rows
     ]
 

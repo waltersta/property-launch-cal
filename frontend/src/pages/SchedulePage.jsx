@@ -25,6 +25,7 @@ import PickDateDialog from '@/components/schedule/PickDateDialog'
 import AdminUnlockDialog from '@/components/schedule/AdminUnlockDialog'
 import ClientShareUnlockDialog from '@/components/schedule/ClientShareUnlockDialog'
 import HeroPhotoButton from '@/components/schedule/HeroPhotoButton'
+import { DEAL_SORTS, dealSortNote, saveDealSort, savedDealSort, sortDeals } from '@/lib/dealSort'
 import ListingAdminPanel from '@/components/schedule/ListingAdminPanel'
 import ListingSettingsPanel from '@/components/schedule/ListingSettingsPanel'
 import CalendarMonthsPanel from '@/components/schedule/CalendarMonthsPanel'
@@ -74,6 +75,8 @@ export default function SchedulePage() {
   const [dealCalendars, setDealCalendars] = useState([])
   const [dealsLoading, setDealsLoading] = useState(false)
   const [showDealMenu, setShowDealMenu] = useState(false)
+  const [dealSort, setDealSort] = useState(savedDealSort)
+  const sortedDeals = useMemo(() => sortDeals(dealCalendars, dealSort), [dealCalendars, dealSort])
   const [agentProfile, setAgentProfileState] = useState(() => getAgentProfile())
   const [onboardingOpen, setOnboardingOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -200,7 +203,7 @@ export default function SchedulePage() {
     setDealsLoading(true)
     try {
       const rows = await api.listProperties()
-      setDealCalendars([...(rows || [])].sort((a, b) => b.id - a.id))
+      setDealCalendars(rows || [])
     } catch {
       toast.error('Could not load deal calendars')
     } finally {
@@ -549,19 +552,37 @@ export default function SchedulePage() {
             )}
             {isAdmin && !isShare && showDealMenu && (
               <div className="absolute left-0 mt-2 min-w-[260px] max-h-80 overflow-auto border border-zinc-300 bg-white shadow-lg z-50">
+                <label className="sticky top-0 flex items-center gap-2 border-b border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-500">
+                  Sort
+                  <select
+                    aria-label="Sort listings"
+                    value={dealSort}
+                    onChange={(e) => {
+                      setDealSort(e.target.value)
+                      saveDealSort(e.target.value)
+                    }}
+                    className="flex-1 border border-zinc-300 bg-white px-1.5 py-1 text-xs text-zinc-800"
+                  >
+                    {DEAL_SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </label>
                 {dealsLoading ? (
                   <p className="px-3 py-2 text-sm text-zinc-500">Loading deals…</p>
                 ) : (
-                  dealCalendars.map((row) => (
+                  sortedDeals.map((row) => (
                     <button
                       key={row.property_slug}
                       type="button"
                       onClick={() => handleSelectDeal(row.property_slug)}
-                      className={`w-full text-left px-3 py-2 text-sm hover:bg-zinc-50 ${
+                      className={`w-full flex items-baseline justify-between gap-4 text-left px-3 py-2 text-sm hover:bg-zinc-50 ${
                         row.property_slug === config?.property_slug ? 'bg-zinc-100 text-zinc-950' : 'text-zinc-700'
                       }`}
                     >
-                      {row.property_name}
+                      <span>
+                        {row.property_name}
+                        {row.active === false && <span className="ml-2 text-xs text-zinc-400">Closed</span>}
+                      </span>
+                      <span className="shrink-0 text-xs text-zinc-400">{dealSortNote(row, dealSort)}</span>
                     </button>
                   ))
                 )}

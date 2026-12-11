@@ -289,6 +289,9 @@ class PropertySummary(BaseModel):
     id: int
     property_slug: str
     property_name: str
+    active: bool = True
+    last_touched: str = ""  # latest change (history or settings), ISO time
+    next_deadline_on: str | None = None  # earliest open deadline
 
 
 DocumentStatus = Literal["Needed", "Requested", "Received", "Not applicable"]
