@@ -160,6 +160,11 @@ def _migrate_sqlite_columns(engine) -> None:
             conn.execute(text("ALTER TABLE events ADD COLUMN visibility VARCHAR(16) DEFAULT 'public'"))
         if "required_parties_json" not in event_cols:
             conn.execute(text("ALTER TABLE events ADD COLUMN required_parties_json TEXT DEFAULT '[]'"))
+        inbox_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(inbox_items)"))}
+        if inbox_cols and "auto_filed" not in inbox_cols:
+            conn.execute(text("ALTER TABLE inbox_items ADD COLUMN auto_filed BOOLEAN DEFAULT 0"))
+        if inbox_cols and "undo_json" not in inbox_cols:
+            conn.execute(text("ALTER TABLE inbox_items ADD COLUMN undo_json TEXT DEFAULT ''"))
         if "completed" not in event_cols:
             conn.execute(text("ALTER TABLE events ADD COLUMN completed BOOLEAN DEFAULT 0"))
         conn.commit()

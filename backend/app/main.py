@@ -9,11 +9,32 @@ from .routes import activity, admin, agents, config, contacts, contracts, deadli
 from .seed import init_db
 
 
+def _inbox_startup(db) -> None:
+    """Add the hand-given inbox rules once, then file waiting items they match."""
+    import logging
+
+    from .app_settings import get_setting, set_setting
+    from .inbox_match import seed_rules
+    from .routes.inbox import file_pending
+
+    try:
+        seed_rules(db)
+        if not get_setting(db, "inbox_matcher_ran"):
+            n = file_pending(db)
+            set_setting(db, "inbox_matcher_ran", True)
+            logging.getLogger(__name__).info("Inbox matcher filed %s waiting item(s)", n)
+        db.commit()
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        logging.getLogger(__name__).exception("Inbox startup pass failed")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     db = SessionLocal()
     try:
         init_db(db)
+        _inbox_startup(db)
     finally:
         db.close()
     import asyncio

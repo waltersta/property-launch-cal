@@ -329,3 +329,5 @@ class InboxItem(Base):
     file_type: Mapped[str] = mapped_column(String(128), default="")
     filed: Mapped[bool] = mapped_column(Boolean, default=False)
     filed_document_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    auto_filed: Mapped[bool] = mapped_column(Boolean, default=False)  # filed by the matcher, not yet checked
+    undo_json: Mapped[str] = mapped_column(Text, default="")  # document state before filing

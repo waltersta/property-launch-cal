@@ -94,6 +94,8 @@ const tx = {
   listUnmatched: () => axios.get(`${API}/inbox/unmatched`, { headers: adminHeaders() }).then(data),
   openInboxFile: (id) => openBlob(`${API}/inbox/${id}/file`, {}),
   fileInboxItem: (id, body) => axios.post(`${API}/inbox/${id}/file`, body, { headers: adminHeaders() }).then(data),
+  undoInboxItem: (id) => axios.post(`${API}/inbox/${id}/undo`, {}, { headers: adminHeaders() }).then(data),
+  confirmInboxItem: (id) => axios.post(`${API}/inbox/${id}/ok`, {}, { headers: adminHeaders() }).then(data),
   deleteInboxItem: (id) => axios.delete(`${API}/inbox/${id}`, { headers: adminHeaders() }).then(data),
 
   // history, dashboard, export

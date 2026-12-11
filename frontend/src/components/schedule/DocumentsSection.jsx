@@ -132,7 +132,7 @@ export default function DocumentsSection({
       </div>
 
       {isAdmin && inbox && (
-        <InboxPanel address={inbox.address} items={inbox.items} documents={documents} onChanged={onInboxChanged} dealType={dealType} />
+        <InboxPanel address={inbox.address} items={inbox.items} autoFiled={inbox.auto_filed || []} documents={documents} onChanged={onInboxChanged} dealType={dealType} />
       )}
 
       <div className="overflow-x-auto border border-zinc-200">

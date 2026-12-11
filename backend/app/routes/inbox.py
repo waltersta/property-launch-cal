@@ -25,6 +25,7 @@ from ..activity import actor_name, log_activity
 from ..auth import assert_property_admin, assert_super_admin, require_admin
 from ..database import SessionLocal, get_db
 from ..documents import MAX_FILE_BYTES, new_stored_name, remove_file, upload_dir
+from .. import inbox_match
 from ..models import Document, InboxItem, PropertyConfig, utcnow
 from ..property import resolve_property
 
@@ -147,8 +148,11 @@ def process_received(data: dict) -> None:
         attachments = [a for a in attachments if (a.get("content_disposition") or "attachment") != "inline" or not a.get("content_id")]
         base = dict(property_id=cfg.id if cfg else None, email_id=email_id, to_address=to_addr,
                     from_address=sender[:255], subject=subject, body_text=body_text)
+        attachments = [a for a in attachments
+                       if not inbox_match.is_ignored(db, a.get("filename") or "", a.get("content_type") or "")]
         if not attachments:
             db.add(InboxItem(**base))
+        new_items = []
         for att in attachments:
             stored = new_stored_name(att.get("filename") or "")
             dest = upload_dir() / stored
@@ -158,11 +162,16 @@ def process_received(data: dict) -> None:
                 dest.unlink(missing_ok=True)
                 logger.exception("Could not download attachment %s", att.get("filename"))
                 continue
-            db.add(InboxItem(**base, attachment_id=att.get("id") or "", file_name=(att.get("filename") or "attachment")[:255],
-                             file_stored_as=stored, file_size=size, file_type=(att.get("content_type") or "")[:128]))
+            item = InboxItem(**base, attachment_id=att.get("id") or "", file_name=(att.get("filename") or "attachment")[:255],
+                             file_stored_as=stored, file_size=size, file_type=(att.get("content_type") or "")[:128])
+            db.add(item)
+            new_items.append(item)
         if cfg:
             n = max(1, len(attachments))
             log_activity(db, cfg.id, sender or "Email", "inbox", f"Email received: “{subject}” ({n} item{'s' if n != 1 else ''})")
+            db.flush()
+            for item in new_items:
+                auto_file(db, item, cfg)
         db.commit()
     finally:
         db.close()
@@ -182,12 +191,84 @@ async def resend_webhook(request: Request, background: BackgroundTasks):
     return {"ok": True}
 
 
-def item_out(i: InboxItem) -> dict:
+def item_out(i: InboxItem, suggestion: dict | None = None, document_name: str = "") -> dict:
     return {
         "id": i.id, "from": i.from_address, "to": i.to_address, "subject": i.subject,
         "body_text": i.body_text, "received_at": i.received_at, "file_name": i.file_name,
         "file_size": i.file_size, "file_type": i.file_type, "filed": bool(i.filed),
+        "auto_filed": bool(i.auto_filed), "filed_document_id": i.filed_document_id,
+        "filed_document_name": document_name, "suggestion": suggestion,
     }
+
+
+def _file_item(db: Session, item: InboxItem, cfg: PropertyConfig, actor: str, *, doc: Document | None = None,
+               new_name: str = "", replace: bool = False, auto: bool = False) -> Document:
+    """Put an inbox file on a document (an existing one, or a new one named new_name)."""
+    from ..routes.documents import _local_today
+
+    created = False
+    if doc is not None:
+        if doc.file_stored_as and not replace:
+            raise HTTPException(status_code=409, detail=f"“{doc.name}” already has a file")
+    elif new_name.strip():
+        last = db.query(Document.order).filter(Document.property_id == cfg.id).order_by(Document.order.desc()).first()
+        doc = Document(property_id=cfg.id, name=new_name.strip(), order=(last[0] if last else 0) + 1,
+                       supplied_by="", status="Needed")
+        doc.signers = []
+        db.add(doc)
+        db.flush()
+        created = True
+    else:
+        raise HTTPException(status_code=400, detail="Choose a document")
+    item.undo_json = json.dumps({
+        "created": created, "status": doc.status, "received_on": doc.received_on,
+        "supplier_email": doc.supplier_email, "had_file": bool(doc.file_stored_as),
+    })
+    remove_file(doc)
+    doc.file_name, doc.file_stored_as = item.file_name, item.file_stored_as
+    doc.file_size, doc.file_type = item.file_size, item.file_type or "application/octet-stream"
+    doc.file_uploaded_at = utcnow().isoformat()
+    if doc.status in ("Needed", "Requested"):
+        doc.status = "Received"
+        doc.received_on = doc.received_on or _local_today(db, cfg.id)
+    if not doc.supplier_email and item.from_address:
+        a = item.from_address
+        doc.supplier_email = (a[a.find("<") + 1 : a.find(">")] if "<" in a else a)[:255]
+    item.filed, item.filed_document_id, item.auto_filed = True, doc.id, auto
+    how = "Filed automatically" if auto else "Filed"
+    log_activity(db, cfg.id, actor, "inbox", f"{how} emailed “{item.file_name}” to “{doc.name}”")
+    cfg.updated_at = utcnow().isoformat()
+    return doc
+
+
+def auto_file(db: Session, item: InboxItem, cfg: PropertyConfig) -> bool:
+    """File an item on its own when the match is clear and the document has no file yet."""
+    if item.filed or not item.file_stored_as or item.property_id != cfg.id:
+        return False
+    m = inbox_match.match(db, cfg, item.file_name)
+    if not m or not m["confident"]:
+        return False
+    if m["document_id"]:
+        doc = db.get(Document, m["document_id"])
+        if not doc or doc.file_stored_as:
+            return False
+        _file_item(db, item, cfg, "Inbox", doc=doc, auto=True)
+    elif m["reason"] == "learned":
+        _file_item(db, item, cfg, "Inbox", new_name=m["document_name"], auto=True)
+    else:
+        return False
+    return True
+
+
+def file_pending(db: Session) -> int:
+    """Run the matcher over unfiled items (used once after the matcher is added)."""
+    n = 0
+    for item in db.query(InboxItem).filter(InboxItem.filed.is_(False), InboxItem.property_id.isnot(None)).all():
+        cfg = db.get(PropertyConfig, item.property_id)
+        if cfg and auto_file(db, item, cfg):
+            db.flush()
+            n += 1
+    return n
 
 
 def _item_for_admin(db: Session, item_id: str, ctx) -> InboxItem:
@@ -210,7 +291,13 @@ def list_inbox(property: str | None = Query(None), db: Session = Depends(get_db)
     assert_property_admin(cfg, ctx)
     rows = (db.query(InboxItem).filter(InboxItem.property_id == cfg.id, InboxItem.filed.is_(False))
             .order_by(InboxItem.received_at.desc()).all())
-    return {"address": inbound_address(cfg.property_slug), "items": [item_out(i) for i in rows]}
+    docs = db.query(Document).filter(Document.property_id == cfg.id).all()
+    names = {d.id: d.name for d in docs}
+    items = [item_out(i, inbox_match.match(db, cfg, i.file_name, docs) if i.file_name else None) for i in rows]
+    auto = (db.query(InboxItem).filter(InboxItem.property_id == cfg.id, InboxItem.auto_filed.is_(True))
+            .order_by(InboxItem.received_at.desc()).all())
+    return {"address": inbound_address(cfg.property_slug), "items": items,
+            "auto_filed": [item_out(i, document_name=names.get(i.filed_document_id, "")) for i in auto]}
 
 
 @router.get("/inbox/unmatched")
@@ -250,43 +337,63 @@ def file_inbox_item(item_id: str, body: FileIn, db: Session = Depends(get_db), c
         assert_property_admin(cfg, ctx)
         item.property_id = cfg.id
     cfg = db.get(PropertyConfig, item.property_id)
-    from ..routes.documents import _local_today
-
+    if item.filed:
+        raise HTTPException(status_code=409, detail="Already filed")
+    doc = None
     if body.document_id:
         doc = db.get(Document, body.document_id)
         if not doc or doc.property_id != item.property_id:
             raise HTTPException(status_code=404, detail="Document not found")
-        if doc.file_stored_as and not body.replace:
-            raise HTTPException(status_code=409, detail=f"“{doc.name}” already has a file")
-        remove_file(doc)
-    elif (body.new_document_name or "").strip():
-        last = db.query(Document.order).filter(Document.property_id == cfg.id).order_by(Document.order.desc()).first()
-        doc = Document(property_id=cfg.id, name=body.new_document_name.strip(), order=(last[0] if last else 0) + 1,
-                       supplied_by="", status="Needed")
-        doc.signers = []
-        db.add(doc)
-        db.flush()
-    else:
-        raise HTTPException(status_code=400, detail="Choose a document")
-    doc.file_name, doc.file_stored_as = item.file_name, item.file_stored_as
-    doc.file_size, doc.file_type = item.file_size, item.file_type or "application/octet-stream"
-    doc.file_uploaded_at = utcnow().isoformat()
-    if doc.status in ("Needed", "Requested"):
-        doc.status = "Received"
-        doc.received_on = doc.received_on or _local_today(db, cfg.id)
-    if not doc.supplier_email and item.from_address:
-        a = item.from_address
-        doc.supplier_email = (a[a.find("<") + 1 : a.find(">")] if "<" in a else a)[:255]
-    item.filed, item.filed_document_id = True, doc.id
-    log_activity(db, cfg.id, actor_name(db, ctx), "inbox", f"Filed emailed “{item.file_name}” to “{doc.name}”")
-    cfg.updated_at = utcnow().isoformat()
+    doc = _file_item(db, item, cfg, actor_name(db, ctx), doc=doc, new_name=body.new_document_name or "", replace=body.replace)
+    inbox_match.learn(db, item.file_name, cfg, doc.name)
     db.commit()
     return {"ok": True, "document_id": doc.id}
+
+
+@router.post("/inbox/{item_id}/undo")
+def undo_auto_file(item_id: str, db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    """Take an auto-filed file off its document and put it back in the inbox."""
+    item = _item_for_admin(db, item_id, ctx)
+    if not item.filed:
+        raise HTTPException(status_code=400, detail="Not filed")
+    cfg = db.get(PropertyConfig, item.property_id)
+    doc = db.get(Document, item.filed_document_id) if item.filed_document_id else None
+    try:
+        before = json.loads(item.undo_json or "{}")
+    except ValueError:
+        before = {}
+    name = doc.name if doc else ""
+    if doc and doc.file_stored_as == item.file_stored_as:
+        if before.get("created"):
+            db.delete(doc)
+        else:
+            doc.file_name = doc.file_stored_as = doc.file_type = doc.file_uploaded_at = ""
+            doc.file_size = 0
+            if "status" in before:
+                doc.status = before["status"]
+                doc.received_on = before.get("received_on")
+                doc.supplier_email = before.get("supplier_email") or ""
+    item.filed, item.filed_document_id, item.auto_filed, item.undo_json = False, None, False, ""
+    if cfg:
+        log_activity(db, cfg.id, actor_name(db, ctx), "inbox", f"Undid filing of “{item.file_name}” to “{name}”")
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/inbox/{item_id}/ok")
+def confirm_auto_file(item_id: str, db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    """Confirm an auto-filed item; it leaves the inbox list."""
+    item = _item_for_admin(db, item_id, ctx)
+    item.auto_filed = False
+    db.commit()
+    return {"ok": True}
 
 
 @router.delete("/inbox/{item_id}")
 def delete_inbox_item(item_id: str, db: Session = Depends(get_db), ctx=Depends(require_admin)):
     item = _item_for_admin(db, item_id, ctx)
+    if item.file_name and not item.filed and (item.file_type or "").lower().startswith("image/"):
+        inbox_match.learn_ignore(db, item.file_name)
     if item.file_stored_as and not item.filed:
         (upload_dir() / item.file_stored_as).unlink(missing_ok=True)
     db.delete(item)

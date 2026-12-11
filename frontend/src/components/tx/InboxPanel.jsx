@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Copy, Inbox, Paperclip, Trash2 } from 'lucide-react'
+import { Check, Copy, Inbox, Paperclip, Trash2, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import tx, { errorText } from '@/lib/txApi'
 import { Button } from '@/components/ui/button'
@@ -11,11 +11,12 @@ function when(iso) {
 }
 
 const NEW = '__new'
+const SUGGESTED_NEW = '__suggested_new'
 const selectClass = 'h-8 border border-zinc-300 bg-white px-2 text-sm max-w-[260px]'
 
 // Emailed attachments waiting to be filed to a document.
 // listings: on the Dashboard, for emails that matched no listing ([{slug, name, deal_type}]).
-export default function InboxPanel({ address, items, documents, onChanged, listings = null, dealType = 'listing' }) {
+export default function InboxPanel({ address, items, autoFiled = [], documents, onChanged, listings = null, dealType = 'listing' }) {
   const [choice, setChoice] = useState({})
   const [naming, setNaming] = useState(null) // { item, slug, dealType }
 
@@ -24,10 +25,29 @@ export default function InboxPanel({ address, items, documents, onChanged, listi
 
   const startNew = (item, slug = null, type = dealType) => setNaming({ item, slug, dealType: type })
 
+  // The app's suggestion is preselected until you pick something else.
+  const suggested = (item) => {
+    const s = item.suggestion
+    if (!s) return ''
+    if (s.document_id) return documents.some((d) => d.id === s.document_id) ? s.document_id : ''
+    return SUGGESTED_NEW
+  }
+  const current = (item) => choice[item.id]?.document ?? suggested(item)
+
   const fileToExisting = async (item) => {
-    const target = choice[item.id]?.document
+    const target = current(item)
     if (!target) return toast.error('Choose a document')
     if (target === NEW) return startNew(item)
+    if (target === SUGGESTED_NEW) {
+      try {
+        await tx.fileInboxItem(item.id, { new_document_name: item.suggestion.document_name })
+        toast.success(`Filed as “${item.suggestion.document_name}”`)
+        onChanged()
+      } catch (err) {
+        toast.error(errorText(err, 'Could not file'))
+      }
+      return
+    }
     const doc = documents.find((d) => d.id === target)
     const body = { document_id: target }
     if (doc?.file_name) {
@@ -65,7 +85,25 @@ export default function InboxPanel({ address, items, documents, onChanged, listi
     onChanged()
   }
 
-  if (!address && !items.length) return null
+  const undo = async (item) => {
+    try {
+      await tx.undoInboxItem(item.id)
+      toast.success(`Moved “${item.file_name}” back to the inbox`)
+      onChanged()
+    } catch (err) {
+      toast.error(errorText(err, 'Could not undo'))
+    }
+  }
+  const accept = async (item) => {
+    try {
+      await tx.confirmInboxItem(item.id)
+      onChanged()
+    } catch (err) {
+      toast.error(errorText(err, 'Could not save'))
+    }
+  }
+
+  if (!address && !items.length && !autoFiled.length) return null
 
   return (
     <div className="border border-zinc-200 bg-zinc-50 p-4 mb-6 space-y-3" data-testid="inbox-panel">
@@ -82,8 +120,31 @@ export default function InboxPanel({ address, items, documents, onChanged, listi
           </>
         )}
       </div>
+      {autoFiled.length > 0 && (
+        <ul className="space-y-2" data-testid="inbox-auto-filed">
+          {autoFiled.map((item) => (
+            <li key={item.id} className="bg-white border border-emerald-200 p-3 flex flex-wrap items-center gap-3 text-sm font-body">
+              <div className="min-w-[220px] flex-1">
+                <button type="button" className="inline-flex items-center gap-1 text-sky-700 hover:underline" onClick={() => tx.openInboxFile(item.id).catch(() => toast.error('Could not open file'))}>
+                  <Paperclip className="h-3.5 w-3.5" />
+                  {item.file_name}
+                </button>
+                <p className="text-xs text-zinc-500">
+                  Filed automatically to <span className="text-zinc-900">“{item.filed_document_name || 'a document'}”</span> · {item.from} · {when(item.received_at)}
+                </p>
+              </div>
+              <Button size="sm" variant="outline" className="rounded-none h-8 text-xs" onClick={() => accept(item)}>
+                <Check className="h-3.5 w-3.5 mr-1" />OK
+              </Button>
+              <Button size="sm" variant="outline" className="rounded-none h-8 text-xs" onClick={() => undo(item)}>
+                <Undo2 className="h-3.5 w-3.5 mr-1" />Undo
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
       {items.length === 0 ? (
-        <p className="text-xs text-zinc-500 font-body">Nothing waiting.</p>
+        autoFiled.length ? null : <p className="text-xs text-zinc-500 font-body">Nothing waiting.</p>
       ) : (
         <ul className="space-y-2">
           {items.map((item) => (
@@ -101,6 +162,9 @@ export default function InboxPanel({ address, items, documents, onChanged, listi
                   {item.from} · {when(item.received_at)}
                   {item.subject ? ` · “${item.subject}”` : ''}
                 </p>
+                {!listings && item.suggestion && (
+                  <p className="text-xs text-emerald-700">Suggested: {item.suggestion.document_name}. Click File to accept.</p>
+                )}
               </div>
               {item.file_name &&
                 (listings ? (
@@ -118,13 +182,20 @@ export default function InboxPanel({ address, items, documents, onChanged, listi
                   </>
                 ) : (
                   <>
-                    <select aria-label="Document" className={selectClass} value={choice[item.id]?.document || ''}
+                    <select aria-label="Document" className={selectClass} value={current(item)}
                       onChange={(e) => {
                         if (e.target.value === NEW) return startNew(item)
                         pick(item, { document: e.target.value })
                       }}>
                       <option value="" disabled hidden>Choose a document</option>
-                      {documents.map((d) => <option key={d.id} value={d.id}>{d.name}{d.file_name ? ' (has a file)' : ''}</option>)}
+                      {documents.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}{d.file_name ? ' (has a file)' : ''}{item.suggestion?.document_id === d.id ? ' (suggested)' : ''}
+                        </option>
+                      ))}
+                      {item.suggestion && !item.suggestion.document_id && (
+                        <option value={SUGGESTED_NEW}>+ New: {item.suggestion.document_name} (suggested)</option>
+                      )}
                       <option value={NEW}>+ New document…</option>
                     </select>
                     <Button size="sm" variant="outline" className="rounded-none h-8 text-xs" onClick={() => fileToExisting(item)}>File</Button>
