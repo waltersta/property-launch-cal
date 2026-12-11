@@ -24,6 +24,7 @@ import EventDialog from '@/components/schedule/EventDialog'
 import PickDateDialog from '@/components/schedule/PickDateDialog'
 import AdminUnlockDialog from '@/components/schedule/AdminUnlockDialog'
 import ClientShareUnlockDialog from '@/components/schedule/ClientShareUnlockDialog'
+import HeroPhotoButton from '@/components/schedule/HeroPhotoButton'
 import ListingAdminPanel from '@/components/schedule/ListingAdminPanel'
 import ListingSettingsPanel from '@/components/schedule/ListingSettingsPanel'
 import CalendarMonthsPanel from '@/components/schedule/CalendarMonthsPanel'
@@ -516,6 +517,14 @@ export default function SchedulePage() {
             : 'linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.5))',
         }}
       >
+        {isAdmin && !isShare && config?.property_slug && (
+          <HeroPhotoButton
+            propertySlug={config.property_slug}
+            hasPhoto={Boolean(config.hero_image_url)}
+            onSaved={(cfg) => setConfig(cfg)}
+            className="absolute top-4 right-4 sm:right-10 z-10"
+          />
+        )}
         <div className="w-full max-w-7xl mx-auto px-6 sm:px-10 pb-10 sm:pb-14 pt-24">
           <p className="overline text-white/70 mb-3">
             {config?.schedule_type_label || 'Transaction schedule'} · {calendarMonths[0]?.year || new Date().getFullYear()}

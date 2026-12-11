@@ -1,4 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+import re
+import uuid
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from ..auth import assert_property_admin, optional_admin_context, require_admin, set_client_passcode
@@ -104,6 +108,8 @@ def update_config(
     if changed or set(body.model_dump(exclude_unset=True)) - set(data):
         names = changed + sorted(set(body.model_dump(exclude_unset=True)) - set(data))
         log_activity(db, cfg.id, actor_name(db, ctx), "settings", "Changed settings: " + ", ".join(n.replace("_", " ") for n in names))
+    if "hero_image_url" in data and data["hero_image_url"] != cfg.hero_image_url:
+        _remove_uploaded_photo(cfg.hero_image_url)
     resync = any(k in data for k in ("acceptance_date", "roll_to_business_day"))
     if "acceptance_date" in data:
         data["acceptance_date"] = data["acceptance_date"] or None
@@ -117,3 +123,71 @@ def update_config(
     db.commit()
     db.refresh(cfg)
     return config_to_out(cfg, header_image_url=get_site_header_url(db))
+
+
+PHOTO_PREFIX = "/api/config/photo/"
+PHOTO_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
+MAX_PHOTO_BYTES = 20 * 1024 * 1024
+
+
+def _photo_dir():
+    from ..documents import upload_dir
+
+    d = upload_dir() / "photos"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _remove_uploaded_photo(url: str) -> None:
+    if (url or "").startswith(PHOTO_PREFIX):
+        name = url[len(PHOTO_PREFIX):]
+        if re.fullmatch(r"[0-9a-f]{32}\.[a-z]{3,4}", name):
+            (_photo_dir() / name).unlink(missing_ok=True)
+
+
+@router.post("/photo", response_model=ConfigOut)
+async def upload_photo(
+    property: str | None = Query(None),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    ctx=Depends(require_admin),
+):
+    """Upload the photo shown behind the listing name."""
+    cfg = resolve_property(db, property)
+    assert_property_admin(cfg, ctx)
+    ext = "." + (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
+    if ext not in PHOTO_TYPES:
+        raise HTTPException(status_code=400, detail="Use a JPG, PNG or WebP photo. iPhone HEIC photos: export as JPG first.")
+    name = f"{uuid.uuid4().hex}{'.jpg' if ext == '.jpeg' else ext}"
+    dest = _photo_dir() / name
+    size = 0
+    try:
+        with dest.open("wb") as out:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_PHOTO_BYTES:
+                    raise HTTPException(status_code=413, detail="Photo is larger than 20 MB")
+                out.write(chunk)
+    except HTTPException:
+        dest.unlink(missing_ok=True)
+        raise
+    if size == 0:
+        dest.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail="File is empty")
+    _remove_uploaded_photo(cfg.hero_image_url)
+    cfg.hero_image_url = PHOTO_PREFIX + name
+    cfg.updated_at = utcnow().isoformat()
+    log_activity(db, cfg.id, actor_name(db, ctx), "settings", f"Changed the listing photo ({file.filename})")
+    db.commit()
+    return config_to_out(cfg, header_image_url=get_site_header_url(db))
+
+
+@router.get("/photo/{name}")
+def get_photo(name: str):
+    if not re.fullmatch(r"[0-9a-f]{32}\.[a-z]{3,4}", name):
+        raise HTTPException(status_code=404, detail="Not found")
+    path = _photo_dir() / name
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Not found")
+    return FileResponse(path, media_type=PHOTO_TYPES.get(path.suffix, "application/octet-stream"),
+                        headers={"Cache-Control": "public, max-age=31536000, immutable"})

@@ -3,14 +3,13 @@
 export const BUILTIN_HEADER_PATH = '/header.png'
 
 export const HERO_IMAGE_SPEC = {
-  title: 'Hero background',
-  summary: 'Full-width photo behind the property name and tagline (dark overlay applied).',
+  title: 'Photo guidelines',
+  summary: 'The photo fills the full width behind the listing name. The app darkens it so the white text is easy to read.',
   specs: [
-    'Size: at least 1920 × 1080 px; 2400 × 1350 px (16∶9) is ideal for retina displays.',
-    'Orientation: landscape — the image is cropped with “cover”, centered.',
-    'Subject: property exterior or architecture; keep the focal point near the center.',
-    'Format: JPG or WebP; avoid tiny or heavily compressed files.',
-    'Tip: busy skies or dark foliage still read well because white text sits on a dark gradient.',
+    'Size: at least 1920 × 1080 px. 2400 × 1350 px is best.',
+    'Shape: landscape (wide). The app crops the photo to fit and keeps the center.',
+    'Subject: the front of the house. Keep the main subject near the center.',
+    'File: JPG, PNG or WebP, up to 20 MB. For an iPhone HEIC photo, export it as JPG first.',
   ],
 }
 

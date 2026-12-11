@@ -63,6 +63,11 @@ def build_backup_zip(dest_dir: Path) -> Path:
         for f in sorted(upload_dir().iterdir()):
             if f.is_file():
                 zf.write(f, f"uploads/{f.name}")
+        photos = upload_dir() / "photos"
+        if photos.is_dir():
+            for f in sorted(photos.iterdir()):
+                if f.is_file():
+                    zf.write(f, f"uploads/photos/{f.name}")
     return zip_path
 
 

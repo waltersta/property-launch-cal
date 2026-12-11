@@ -143,6 +143,14 @@ const api = {
   deleteDocument: (id) =>
     axios.delete(`${API}/documents/${id}`, { headers: adminHeaders() }).then((r) => r.data),
 
+  uploadPhoto: (propertySlug, file) => {
+    const form = new FormData()
+    form.append('file', file)
+    return axios
+      .post(`${API}/config/photo`, form, { params: listingParams(propertySlug), headers: adminHeaders() })
+      .then((r) => r.data)
+  },
+
   uploadDocumentFile: (id, file) => {
     const form = new FormData()
     form.append('file', file)
