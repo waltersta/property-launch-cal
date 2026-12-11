@@ -4,6 +4,7 @@ export const DEFAULT_EVENT_PRESETS = [
   { title: 'Client vacation / out of town / busy', category: 'general' },
   { title: 'Home inspection', category: 'inspection' },
   { title: 'Pest inspection', category: 'inspection' },
+  { title: 'Roof inspection', category: 'inspection' },
   { title: 'Well inspection', category: 'inspection' },
   { title: 'Septic inspection', category: 'inspection' },
   { title: 'Sewer inspection', category: 'inspection' },

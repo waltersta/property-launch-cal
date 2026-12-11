@@ -6,6 +6,7 @@ DEFAULT_EVENT_PRESETS: list[dict[str, str]] = [
     {"title": "Client vacation / out of town / busy", "category": "general"},
     {"title": "Home inspection", "category": "inspection"},
     {"title": "Pest inspection", "category": "inspection"},
+    {"title": "Roof inspection", "category": "inspection"},
     {"title": "Well inspection", "category": "inspection"},
     {"title": "Septic inspection", "category": "inspection"},
     {"title": "Sewer inspection", "category": "inspection"},
@@ -88,3 +89,13 @@ def dump_event_presets(items: list[Any]) -> str:
 def dump_category_presets(items: list[Any]) -> str:
     normalized = _normalize_category_presets(items)
     return json.dumps(normalized if normalized else DEFAULT_CATEGORY_PRESETS)
+
+
+def add_preset_to_saved(raw: str | None, title: str, category: str, after: str) -> str | None:
+    """Return the saved list with title added after `after` (or the end), or None if it is already there."""
+    items = parse_event_presets(raw)
+    if any(i["title"].lower() == title.lower() for i in items):
+        return None
+    idx = next((n + 1 for n, i in enumerate(items) if i["title"].lower() == after.lower()), len(items))
+    items.insert(idx, {"title": title, "category": category})
+    return json.dumps(items)

@@ -170,6 +170,21 @@ def _migrate_sqlite_columns(engine) -> None:
         conn.commit()
 
 
+def _add_roof_inspection_preset(db: Session) -> None:
+    """Add “Roof inspection” to every listing’s common events, once (Dec 2026)."""
+    from .app_settings import get_setting, set_setting
+    from .event_presets import add_preset_to_saved
+
+    if get_setting(db, "preset_roof_inspection_added"):
+        return
+    for cfg in db.query(PropertyConfig).all():
+        updated = add_preset_to_saved(cfg.event_presets_json, "Roof inspection", "inspection", after="Pest inspection")
+        if updated:
+            cfg.event_presets_json = updated
+    set_setting(db, "preset_roof_inspection_added", True)
+    db.commit()
+
+
 def init_db(db: Session) -> None:
     from .database import Base, engine
 
@@ -177,6 +192,7 @@ def init_db(db: Session) -> None:
     _migrate_sqlite_columns(engine)
     ensure_super_agent(db)
     assign_unowned_properties(db)
+    _add_roof_inspection_preset(db)
     cfg = db.get(PropertyConfig, 1)
     if not cfg:
         apply_seed(db, preserve_passcode=False)
