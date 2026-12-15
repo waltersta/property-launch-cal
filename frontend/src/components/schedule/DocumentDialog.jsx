@@ -8,6 +8,7 @@ import { DOCUMENT_SOURCES, DOCUMENT_STATUSES, SIGNER_ROLES } from '@/lib/schedul
 import ContactPicker from '@/components/tx/ContactPicker'
 import { contactLabel } from '@/lib/txApi'
 import StarterCheckbox from '@/components/tx/StarterCheckbox'
+import { PAYERS, PAYMENT_METHODS } from '@/lib/invoice'
 
 const empty = {
   name: '',
@@ -20,6 +21,11 @@ const empty = {
   client_visible: false,
   link_url: '',
   notes: '',
+  is_invoice: false,
+  payer: '',
+  paid: false,
+  paid_on: '',
+  paid_method: '',
 }
 
 function todayIso() {
@@ -53,6 +59,11 @@ export default function DocumentDialog({ open, onOpenChange, initial, onSubmit, 
             client_visible: Boolean(initial.client_visible),
             link_url: initial.link_url || '',
             notes: initial.notes || '',
+            is_invoice: Boolean(initial.is_invoice),
+            payer: initial.payer || '',
+            paid: Boolean(initial.paid),
+            paid_on: initial.paid_on || '',
+            paid_method: initial.paid_method || '',
           }
         : empty,
     )
@@ -105,6 +116,11 @@ export default function DocumentDialog({ open, onOpenChange, initial, onSubmit, 
           client_visible: form.client_visible,
           link_url: form.link_url.trim(),
           notes: form.notes.trim(),
+          is_invoice: form.is_invoice,
+          payer: form.is_invoice ? form.payer.trim() : '',
+          paid: form.is_invoice && form.paid,
+          paid_on: form.is_invoice && form.paid ? form.paid_on || todayIso() : null,
+          paid_method: form.is_invoice && form.paid ? form.paid_method.trim() : '',
         },
         file,
         { addToStarter: !initial && addToStarter },
@@ -315,6 +331,47 @@ export default function DocumentDialog({ open, onOpenChange, initial, onSubmit, 
               className="rounded-none"
               placeholder="https:// link (DocuSign, Dropbox, Google Drive…)"
             />
+          </div>
+
+          <div className="space-y-2" data-testid="invoice-fields">
+            <label className="flex items-center gap-2 text-sm font-body">
+              <input type="checkbox" checked={form.is_invoice} onChange={(e) => update('is_invoice', e.target.checked)} />
+              This is an invoice
+            </label>
+            {form.is_invoice && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-l-2 border-zinc-200 pl-3">
+                <div className="sm:col-span-2">
+                  <Label htmlFor="doc-payer">Who pays</Label>
+                  <Input id="doc-payer" list="doc-payer-options" value={form.payer}
+                    onChange={(e) => update('payer', e.target.value)} className="mt-1 rounded-none" placeholder="e.g. Seller" />
+                  <datalist id="doc-payer-options">
+                    {PAYERS.map((p) => <option key={p} value={p} />)}
+                  </datalist>
+                </div>
+                <label className="sm:col-span-2 flex items-center gap-2 text-sm font-body">
+                  <input type="checkbox" checked={form.paid}
+                    onChange={(e) => setForm((f) => ({ ...f, paid: e.target.checked, paid_on: e.target.checked && !f.paid_on ? todayIso() : f.paid_on }))} />
+                  Paid
+                </label>
+                {form.paid && (
+                  <>
+                    <div>
+                      <Label htmlFor="doc-paid-on">Date paid</Label>
+                      <Input id="doc-paid-on" type="date" value={form.paid_on}
+                        onChange={(e) => update('paid_on', e.target.value)} className="mt-1 rounded-none" />
+                    </div>
+                    <div>
+                      <Label htmlFor="doc-paid-method">How paid</Label>
+                      <Input id="doc-paid-method" list="doc-paid-method-options" value={form.paid_method}
+                        onChange={(e) => update('paid_method', e.target.value)} className="mt-1 rounded-none" placeholder="e.g. Check" />
+                      <datalist id="doc-paid-method-options">
+                        {PAYMENT_METHODS.map((m) => <option key={m} value={m} />)}
+                      </datalist>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
           </div>
 
           <div>

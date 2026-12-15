@@ -48,6 +48,11 @@ def document_to_out(doc: Document) -> DocumentOut:
         file_type=doc.file_type or "",
         file_uploaded_at=doc.file_uploaded_at or "",
         updated_at=doc.updated_at or "",
+        is_invoice=bool(doc.is_invoice),
+        paid=bool(doc.paid),
+        paid_on=doc.paid_on,
+        payer=doc.payer or "",
+        paid_method=doc.paid_method or "",
     )
 
 
@@ -127,6 +132,11 @@ def create_document(
         client_visible=body.client_visible,
         link_url=_clean_link(body.link_url),
         notes=body.notes,
+        is_invoice=body.is_invoice,
+        paid=body.paid,
+        paid_on=(body.paid_on or None) if body.paid else None,
+        payer=body.payer.strip()[:64],
+        paid_method=body.paid_method.strip()[:64] if body.paid else "",
     )
     doc.signers = [s.model_dump() for s in body.signers]
     db.add(doc)
@@ -163,7 +173,8 @@ def update_document(
     doc = _doc_for_admin(db, doc_id, ctx)
     data = body.model_dump(exclude_unset=True)
     actor = actor_name(db, ctx)
-    change = describe_changes({k: getattr(doc, k) for k in ("name", "supplied_by", "status", "requested_on", "received_on", "client_visible", "link_url", "notes")}, data, ("name", "supplied_by", "status", "requested_on", "received_on", "client_visible", "link_url", "notes"))
+    fields = ("name", "supplied_by", "status", "requested_on", "received_on", "client_visible", "link_url", "notes", "is_invoice", "paid", "paid_on", "paid_method", "payer")
+    change = describe_changes({k: getattr(doc, k) for k in fields}, data, fields)
     if "signers" in data:
         old = {s["role"]: s["signed"] for s in doc.signers}
         for s in data["signers"] or []:
@@ -182,7 +193,14 @@ def update_document(
         if not name:
             raise HTTPException(status_code=400, detail="Document name required")
         doc.name = name
-    for key in ("requested_on", "received_on"):
+    if "payer" in data:
+        doc.payer = (data.pop("payer") or "").strip()[:64]
+    if data.get("paid") is False:
+        data["paid_on"] = None
+        data["paid_method"] = ""
+    if "paid_method" in data:
+        doc.paid_method = (data.pop("paid_method") or "").strip()[:64]
+    for key in ("requested_on", "received_on", "paid_on"):
         if key in data:
             setattr(doc, key, data.pop(key) or None)
     for key, value in data.items():

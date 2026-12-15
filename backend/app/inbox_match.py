@@ -37,6 +37,15 @@ ALIASES = {
     "roof": "roof", "roofing": "roof", "well": "well", "realist": "realist",
 }
 
+# A file with one of these words is a bill, not the report itself: suggest only, never file on its own
+# (unless a learned rule that has the word says where it goes).
+INVOICE_WORDS = {"invoice", "invoices", "inv", "receipt", "receipts", "bill", "billing"}
+
+
+def looks_like_invoice(text: str) -> bool:
+    return bool(set(_words(text)) & INVOICE_WORDS)
+
+
 MONTHS = {"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec"}
 
 
@@ -62,6 +71,21 @@ def keywords(file_name: str, cfg: PropertyConfig | None = None) -> list[str]:
         if w not in out:
             out.append(w)
     return out
+
+
+def clean_title(file_name: str, cfg: PropertyConfig | None = None) -> str:
+    """A document name from a file name: no extension, numbers, dates or address."""
+    base = re.sub(r"\.[A-Za-z0-9]{1,5}$", "", file_name or "")
+    street = {"ave", "avenue", "st", "street", "rd", "road", "dr", "drive", "ln", "lane", "ct", "court", "blvd",
+              "way", "pl", "place", "cir", "circle", "hwy", "santa", "cruz", "ca", "california", "on", "for", "pdf"}
+    skip = street | MONTHS | listing_words(cfg)
+    words = [w for w in _words(base) if not any(c.isdigit() for c in w) and w not in skip and len(w) > 1]
+    kind = next((w for w in words if w in INVOICE_WORDS), "")
+    if kind:  # "INV-123 Daddario Roofing" -> "Daddario roofing invoice"
+        kind = "receipt" if kind.startswith("receipt") else "bill" if kind.startswith("bill") else "invoice"
+        words = [w for w in words if w not in INVOICE_WORDS] + [kind]
+    title = " ".join(words)
+    return (title[:1].upper() + title[1:])[:120] if title else (file_name or "Invoice")
 
 
 def _doc_words(name: str) -> set[str]:
@@ -148,6 +172,7 @@ def match(db: Session, cfg: PropertyConfig, file_name: str, documents: list[Docu
     if documents is None:
         documents = db.query(Document).filter(Document.property_id == cfg.id).all()
     by_norm = {_norm(d.name): d for d in documents}
+    invoice = bool(kws & INVOICE_WORDS)
 
     def result(name: str, confident: bool, reason: str) -> dict:
         doc = by_norm.get(_norm(name))
@@ -159,17 +184,30 @@ def match(db: Session, cfg: PropertyConfig, file_name: str, documents: list[Docu
             "document_name": doc.name if doc else name,
             "confident": confident,
             "reason": reason,
+            "invoice": invoice,
         }
 
     # 1. Rules learned from earlier filings: the most specific rule wins.
-    learned = [r for r in load_rules(db)["rules"] if r.get("keywords") and set(r["keywords"]) <= kws]
+    learned = [r for r in load_rules(db)["rules"] if r.get("keywords") and set(r["keywords"]) <= kws
+               and (not invoice or set(r["keywords"]) & INVOICE_WORDS)]
     if learned:
         learned.sort(key=lambda r: (len(r["keywords"]), r.get("count") or 0), reverse=True)
         top = learned[0]
         rivals = [r for r in learned if len(r["keywords"]) == len(top["keywords"]) and _norm(r["document"]) != _norm(top["document"])]
         return result(top["document"], not rivals, "learned")
 
-    # 2. Words of the document names, plus built-in aliases.
+    # 2. An invoice: an invoice document with the same words, or a new one named after the file.
+    if invoice:
+        others = kws - INVOICE_WORDS
+        best = None
+        for d in documents:
+            if looks_like_invoice(d.name) and others and others & _doc_words(d.name):
+                score = len(others & _doc_words(d.name))
+                if not best or score > best[0]:
+                    best = (score, d.name)
+        return result(best[1] if best else clean_title(file_name, cfg), False, "invoice")
+
+    # 3. Words of the document names, plus built-in aliases.
     names = [d.name for d in documents]
     have = {_norm(n) for n in names}
     names += [i["name"] for i in starter_list(db, cfg.deal_type or "listing") if _norm(i["name"]) not in have]

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import DocumentDialog from '@/components/schedule/DocumentDialog'
 import InboxPanel from '@/components/tx/InboxPanel'
 import RequestDialog from '@/components/tx/RequestDialog'
+import PaidDialog from '@/components/tx/PaidDialog'
 
 const STATUS_STYLE = {
   Needed: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -71,6 +72,7 @@ export default function DocumentsSection({
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [requesting, setRequesting] = useState(null)
+  const [paying, setPaying] = useState(null)
 
   const summary = useMemo(() => {
     const active = documents.filter((d) => d.status !== 'Not applicable')
@@ -163,6 +165,28 @@ export default function DocumentsSection({
                   <td className="px-4 py-3">
                     <p className="text-zinc-950 font-medium">{d.name}</p>
                     {isAdmin && d.supplier_email && <p className="text-xs text-zinc-500">{d.supplier_email}</p>}
+                    {d.is_invoice && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1 text-xs" data-testid="invoice-badges">
+                        <span className="border border-zinc-300 bg-zinc-50 px-1.5 py-0.5 text-zinc-700">Invoice</span>
+                        {d.paid ? (
+                          <button type="button" disabled={!isAdmin} onClick={() => setPaying(d)}
+                            title={isAdmin ? 'Change payment details' : undefined}
+                            className="inline-flex items-center gap-1 border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-emerald-800">
+                            <Check className="h-3 w-3" />
+                            Paid{d.paid_on ? ` ${shortDate(d.paid_on)}` : ''}{d.paid_method ? ` · ${d.paid_method}` : ''}
+                          </button>
+                        ) : (
+                          <button type="button" disabled={!isAdmin} onClick={() => setPaying(d)}
+                            title={isAdmin ? 'Mark paid' : undefined}
+                            className="border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-amber-800 enabled:hover:border-amber-400">
+                            Unpaid
+                          </button>
+                        )}
+                        <span className={`border px-1.5 py-0.5 ${d.payer ? 'border-zinc-300 text-zinc-700' : 'border-dashed border-zinc-300 text-zinc-400'}`}>
+                          {d.payer ? `${d.payer} pays` : 'Who pays: not set'}
+                        </span>
+                      </div>
+                    )}
                     {d.notes && <p className="text-xs text-zinc-500 mt-0.5 whitespace-pre-line">{d.notes}</p>}
                   </td>
                   <td className="px-4 py-3 text-zinc-700">{d.supplied_by || '—'}</td>
@@ -262,6 +286,15 @@ export default function DocumentsSection({
         onSend={async (form) => {
           const ok = await onRequest(requesting, form)
           if (ok) setRequesting(null)
+        }}
+      />
+
+      <PaidDialog
+        doc={paying}
+        onOpenChange={(v) => !v && setPaying(null)}
+        onSubmit={async (patch) => {
+          await onQuickUpdate(paying, patch)
+          setPaying(null)
         }}
       />
 

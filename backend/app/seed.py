@@ -154,6 +154,11 @@ def _migrate_sqlite_columns(engine) -> None:
         doc_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(documents)"))}
         if doc_cols and "supplier_email" not in doc_cols:
             conn.execute(text("ALTER TABLE documents ADD COLUMN supplier_email VARCHAR(255) DEFAULT ''"))
+        for col, ddl in (("is_invoice", "BOOLEAN DEFAULT 0"), ("paid", "BOOLEAN DEFAULT 0"),
+                         ("paid_on", "VARCHAR(10)"), ("payer", "VARCHAR(64) DEFAULT ''"),
+                         ("paid_method", "VARCHAR(64) DEFAULT ''")):
+            if doc_cols and col not in doc_cols:
+                conn.execute(text(f"ALTER TABLE documents ADD COLUMN {col} {ddl}"))
         if "property_id" not in event_cols:
             conn.execute(text("ALTER TABLE events ADD COLUMN property_id INTEGER DEFAULT 1"))
         if "visibility" not in event_cols:

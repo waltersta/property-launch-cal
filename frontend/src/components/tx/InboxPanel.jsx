@@ -18,12 +18,12 @@ const selectClass = 'h-8 border border-zinc-300 bg-white px-2 text-sm max-w-[260
 // listings: on the Dashboard, for emails that matched no listing ([{slug, name, deal_type}]).
 export default function InboxPanel({ address, items, autoFiled = [], documents, onChanged, listings = null, dealType = 'listing' }) {
   const [choice, setChoice] = useState({})
-  const [naming, setNaming] = useState(null) // { item, slug, dealType }
+  const [naming, setNaming] = useState(null) // { item, slug, dealType, name }
 
   const pick = (item, patch) => setChoice((c) => ({ ...c, [item.id]: { ...c[item.id], ...patch } }))
   const baseName = (item) => item.file_name.replace(/\.[^.]+$/, '')
 
-  const startNew = (item, slug = null, type = dealType) => setNaming({ item, slug, dealType: type })
+  const startNew = (item, slug = null, type = dealType, name = '') => setNaming({ item, slug, dealType: type, name })
 
   // The app's suggestion is preselected until you pick something else.
   const suggested = (item) => {
@@ -38,16 +38,7 @@ export default function InboxPanel({ address, items, autoFiled = [], documents, 
     const target = current(item)
     if (!target) return toast.error('Choose a document')
     if (target === NEW) return startNew(item)
-    if (target === SUGGESTED_NEW) {
-      try {
-        await tx.fileInboxItem(item.id, { new_document_name: item.suggestion.document_name })
-        toast.success(`Filed as “${item.suggestion.document_name}”`)
-        onChanged()
-      } catch (err) {
-        toast.error(errorText(err, 'Could not file'))
-      }
-      return
-    }
+    if (target === SUGGESTED_NEW) return startNew(item, null, dealType, item.suggestion.document_name)
     const doc = documents.find((d) => d.id === target)
     const body = { document_id: target }
     if (doc?.file_name) {
@@ -163,7 +154,10 @@ export default function InboxPanel({ address, items, autoFiled = [], documents, 
                   {item.subject ? ` · “${item.subject}”` : ''}
                 </p>
                 {!listings && item.suggestion && (
-                  <p className="text-xs text-emerald-700">Suggested: {item.suggestion.document_name}. Click File to accept.</p>
+                  <p className="text-xs text-emerald-700">
+                    Suggested: {item.suggestion.document_id ? '' : 'new document '}“{item.suggestion.document_name}”
+                    {item.suggestion.invoice ? ' (invoice)' : ''}. Click File to accept.
+                  </p>
                 )}
               </div>
               {item.file_name &&
@@ -215,7 +209,7 @@ export default function InboxPanel({ address, items, autoFiled = [], documents, 
       <NewDocumentDialog
         open={Boolean(naming)}
         onOpenChange={(v) => !v && setNaming(null)}
-        defaultName={naming ? baseName(naming.item) : ''}
+        defaultName={naming ? naming.name || baseName(naming.item) : ''}
         dealType={naming?.dealType}
         onSubmit={fileToNew}
       />

@@ -7,6 +7,10 @@ from sqlalchemy.orm import Session
 from .models import Activity, Agent
 
 FIELD_LABELS = {
+    "is_invoice": "invoice",
+    "paid_on": "paid on",
+    "paid_method": "how paid",
+    "payer": "who pays",
     "title": "title",
     "date": "date",
     "end_date": "end date",

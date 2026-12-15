@@ -316,6 +316,11 @@ class DocumentCreate(BaseModel):
     link_url: str = ""
     notes: str = ""
     order: int | None = None
+    is_invoice: bool = False
+    paid: bool = False
+    paid_on: str | None = None
+    payer: str = ""
+    paid_method: str = ""
 
 
 class DocumentUpdate(BaseModel):
@@ -330,6 +335,11 @@ class DocumentUpdate(BaseModel):
     link_url: str | None = None
     notes: str | None = None
     order: int | None = None
+    is_invoice: bool | None = None
+    paid: bool | None = None
+    paid_on: str | None = None
+    payer: str | None = None
+    paid_method: str | None = None
 
 
 class DocumentOut(BaseModel):
@@ -350,6 +360,11 @@ class DocumentOut(BaseModel):
     file_type: str = ""
     file_uploaded_at: str = ""
     updated_at: str = ""
+    is_invoice: bool = False
+    paid: bool = False
+    paid_on: str | None = None
+    payer: str = ""
+    paid_method: str = ""
 
 
 class ContactIn(BaseModel):

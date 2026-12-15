@@ -213,6 +213,11 @@ class Document(Base):
     file_size: Mapped[int] = mapped_column(Integer, default=0)
     file_type: Mapped[str] = mapped_column(String(128), default="")
     file_uploaded_at: Mapped[str] = mapped_column(String(64), default="")
+    is_invoice: Mapped[bool] = mapped_column(Boolean, default=False)
+    paid: Mapped[bool] = mapped_column(Boolean, default=False)
+    paid_on: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    payer: Mapped[str] = mapped_column(String(64), default="")  # who is responsible for paying
+    paid_method: Mapped[str] = mapped_column(String(64), default="")  # how it was paid
     created_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
     updated_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
 

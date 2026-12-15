@@ -234,6 +234,8 @@ def _file_item(db: Session, item: InboxItem, cfg: PropertyConfig, actor: str, *,
     if not doc.supplier_email and item.from_address:
         a = item.from_address
         doc.supplier_email = (a[a.find("<") + 1 : a.find(">")] if "<" in a else a)[:255]
+    if inbox_match.looks_like_invoice(doc.name) or (created and inbox_match.looks_like_invoice(item.file_name)):
+        doc.is_invoice = True
     item.filed, item.filed_document_id, item.auto_filed = True, doc.id, auto
     how = "Filed automatically" if auto else "Filed"
     log_activity(db, cfg.id, actor, "inbox", f"{how} emailed “{item.file_name}” to “{doc.name}”")
