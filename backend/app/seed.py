@@ -160,6 +160,9 @@ def _migrate_sqlite_columns(engine) -> None:
             conn.execute(text("ALTER TABLE events ADD COLUMN visibility VARCHAR(16) DEFAULT 'public'"))
         if "required_parties_json" not in event_cols:
             conn.execute(text("ALTER TABLE events ADD COLUMN required_parties_json TEXT DEFAULT '[]'"))
+        brand_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(site_brand)"))}
+        if brand_cols and "default_photo_url" not in brand_cols:
+            conn.execute(text("ALTER TABLE site_brand ADD COLUMN default_photo_url TEXT DEFAULT ''"))
         inbox_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(inbox_items)"))}
         if inbox_cols and "auto_filed" not in inbox_cols:
             conn.execute(text("ALTER TABLE inbox_items ADD COLUMN auto_filed BOOLEAN DEFAULT 0"))

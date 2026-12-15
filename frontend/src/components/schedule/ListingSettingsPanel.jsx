@@ -10,6 +10,7 @@ import {
 } from '@/lib/eventPresets'
 import { firstNameOnly, normalizeListingParties, partiesForSave } from '@/lib/listingParties'
 import SiteHeaderPanel from '@/components/schedule/SiteHeaderPanel'
+import DefaultPhotoPanel from '@/components/schedule/DefaultPhotoPanel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -110,11 +111,12 @@ export default function ListingSettingsPanel({
         <p className="overline text-zinc-500 mb-0.5">System settings</p>
         <h3 className="font-display text-xl font-light tracking-tight text-zinc-950">Site branding, agent contact, and New Event lists</h3>
         <p className="text-sm text-zinc-600 font-body leading-snug mt-1">
-          Per-listing hero image is in Transaction admin (07).
+          The photo for one listing is in Transaction admin (07).
         </p>
       </div>
 
       {isSuperAdmin ? <SiteHeaderPanel onSaved={onSaved} /> : null}
+      {isSuperAdmin ? <DefaultPhotoPanel onSaved={onSaved} /> : null}
 
       <div className="schedule-panel-card p-4 space-y-3">
         <p className="text-xs uppercase tracking-widest text-zinc-500 font-medium">Agent contact</p>

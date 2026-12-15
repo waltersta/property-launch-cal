@@ -42,3 +42,13 @@ def set_site_header_url(db: Session, url: str) -> SiteBrand:
     db.commit()
     db.refresh(row)
     return row
+
+
+def get_default_photo_url(db: Session) -> str:
+    return (ensure_site_brand(db).default_photo_url or "").strip()
+
+
+def set_default_photo_url(db: Session, url: str) -> None:
+    row = ensure_site_brand(db)
+    row.default_photo_url = (url or "").strip()
+    row.updated_at = utcnow().isoformat()

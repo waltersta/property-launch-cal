@@ -3,21 +3,26 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from ..auth import assert_property_admin, optional_admin_context, require_admin, set_client_passcode
+from ..auth import assert_property_admin, assert_super_admin, optional_admin_context, require_admin, set_client_passcode
 from ..database import get_db
 from ..models import PropertyConfig, utcnow
 from ..property import resolve_property
 from ..schemas import ConfigOut, ConfigUpdate
 from ..event_presets import dump_category_presets, dump_event_presets
 from ..listing_parties import dump_listing_parties
-from ..site_brand import DEFAULT_HEADER_IMAGE_URL, get_site_header_url
+from ..site_brand import DEFAULT_HEADER_IMAGE_URL, get_default_photo_url, get_site_header_url, set_default_photo_url
 from ..serializers import config_to_out
 
 from ..activity import actor_name, log_activity
 
 router = APIRouter(prefix="/config", tags=["config"])
+
+
+def _out(db: Session, cfg: PropertyConfig) -> ConfigOut:
+    return config_to_out(cfg, header_image_url=get_site_header_url(db), default_hero_image_url=get_default_photo_url(db))
 
 
 def _default_config_out() -> ConfigOut:
@@ -59,7 +64,7 @@ def get_config(
         return _default_config_out()
     if admin_ctx is not None:
         assert_property_admin(cfg, admin_ctx)
-    return config_to_out(cfg, header_image_url=get_site_header_url(db))
+    return _out(db, cfg)
 
 
 @router.put("", response_model=ConfigOut)
@@ -122,7 +127,7 @@ def update_config(
     cfg.updated_at = utcnow().isoformat()
     db.commit()
     db.refresh(cfg)
-    return config_to_out(cfg, header_image_url=get_site_header_url(db))
+    return _out(db, cfg)
 
 
 PHOTO_PREFIX = "/api/config/photo/"
@@ -145,16 +150,8 @@ def _remove_uploaded_photo(url: str) -> None:
             (_photo_dir() / name).unlink(missing_ok=True)
 
 
-@router.post("/photo", response_model=ConfigOut)
-async def upload_photo(
-    property: str | None = Query(None),
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db),
-    ctx=Depends(require_admin),
-):
-    """Upload the photo shown behind the listing name."""
-    cfg = resolve_property(db, property)
-    assert_property_admin(cfg, ctx)
+async def _save_photo(file: UploadFile) -> str:
+    """Store an uploaded photo in the photos folder; return its file name."""
     ext = "." + (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
     if ext not in PHOTO_TYPES:
         raise HTTPException(status_code=400, detail="Use a JPG, PNG or WebP photo. iPhone HEIC photos: export as JPG first.")
@@ -174,12 +171,26 @@ async def upload_photo(
     if size == 0:
         dest.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail="File is empty")
+    return name
+
+
+@router.post("/photo", response_model=ConfigOut)
+async def upload_photo(
+    property: str | None = Query(None),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    ctx=Depends(require_admin),
+):
+    """Upload the photo shown behind the listing name."""
+    cfg = resolve_property(db, property)
+    assert_property_admin(cfg, ctx)
+    name = await _save_photo(file)
     _remove_uploaded_photo(cfg.hero_image_url)
     cfg.hero_image_url = PHOTO_PREFIX + name
     cfg.updated_at = utcnow().isoformat()
     log_activity(db, cfg.id, actor_name(db, ctx), "settings", f"Changed the listing photo ({file.filename})")
     db.commit()
-    return config_to_out(cfg, header_image_url=get_site_header_url(db))
+    return _out(db, cfg)
 
 
 @router.get("/photo/{name}")
@@ -191,3 +202,34 @@ def get_photo(name: str):
         raise HTTPException(status_code=404, detail="Not found")
     return FileResponse(path, media_type=PHOTO_TYPES.get(path.suffix, "application/octet-stream"),
                         headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+class DefaultPhotoOut(BaseModel):
+    default_photo_url: str
+
+
+@router.get("/default-photo", response_model=DefaultPhotoOut)
+def get_default_photo(db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    return DefaultPhotoOut(default_photo_url=get_default_photo_url(db))
+
+
+@router.post("/default-photo", response_model=DefaultPhotoOut)
+async def upload_default_photo(file: UploadFile = File(...), db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    """Upload the photo shown on every listing that has no photo of its own."""
+    assert_super_admin(ctx)
+    name = await _save_photo(file)
+    _remove_uploaded_photo(get_default_photo_url(db))
+    set_default_photo_url(db, PHOTO_PREFIX + name)
+    log_activity(db, None, actor_name(db, ctx), "settings", f"Changed the default listing photo ({file.filename})")
+    db.commit()
+    return DefaultPhotoOut(default_photo_url=get_default_photo_url(db))
+
+
+@router.delete("/default-photo", response_model=DefaultPhotoOut)
+def remove_default_photo(db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    assert_super_admin(ctx)
+    _remove_uploaded_photo(get_default_photo_url(db))
+    set_default_photo_url(db, "")
+    log_activity(db, None, actor_name(db, ctx), "settings", "Removed the default listing photo")
+    db.commit()
+    return DefaultPhotoOut(default_photo_url="")

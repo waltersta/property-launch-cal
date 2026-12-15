@@ -12,6 +12,8 @@ export default function ListingHeroPanel({ propertySlug, config, onSaved }) {
   const [heroImageUrl, setHeroImageUrl] = useState('')
   const [saving, setSaving] = useState(false)
   const current = config?.hero_image_url || ''
+  const fallback = config?.default_hero_image_url || ''
+  const shown = current || fallback
   const uploaded = current.startsWith('/api/config/photo/')
 
   useEffect(() => {
@@ -43,9 +45,12 @@ export default function ListingHeroPanel({ propertySlug, config, onSaved }) {
       <div className="flex flex-wrap items-center gap-3">
         <div
           className="h-24 w-40 border border-zinc-200 bg-zinc-800 bg-cover bg-center"
-          style={current ? { backgroundImage: `url("${current}")` } : undefined}
-          aria-label={current ? 'Current photo' : 'No photo'}
+          style={shown ? { backgroundImage: `url("${shown}")` } : undefined}
+          aria-label={shown ? 'Current photo' : 'No photo'}
         />
+        {!current && (
+          <span className="text-xs text-zinc-500 font-body">{fallback ? 'Shows the default photo.' : 'No photo.'}</span>
+        )}
         <HeroPhotoButton
           propertySlug={propertySlug}
           hasPhoto={Boolean(current)}

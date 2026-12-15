@@ -515,8 +515,8 @@ export default function SchedulePage() {
       <header
         className="relative min-h-[280px] sm:min-h-[360px] flex items-end hero-bg"
         style={{
-          backgroundImage: config?.hero_image_url
-            ? `linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.45)), url("${sharpImageUrl(config.hero_image_url)}")`
+          backgroundImage: config?.hero_image_url || config?.default_hero_image_url
+            ? `linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.45)), url("${sharpImageUrl(config.hero_image_url || config.default_hero_image_url)}")`
             : 'linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.5))',
         }}
       >

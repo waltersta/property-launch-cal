@@ -12,7 +12,7 @@ def _inbound_address(slug: str) -> str:
     return f"{slug}@{domain}" if domain and slug else ""
 
 
-def config_to_out(cfg: PropertyConfig, *, header_image_url: str) -> ConfigOut:
+def config_to_out(cfg: PropertyConfig, *, header_image_url: str, default_hero_image_url: str = "") -> ConfigOut:
     return ConfigOut(
         property_slug=cfg.property_slug or "property",
         client_auth_required=client_auth_required(cfg),
@@ -26,6 +26,7 @@ def config_to_out(cfg: PropertyConfig, *, header_image_url: str) -> ConfigOut:
         event_presets=parse_event_presets(cfg.event_presets_json),
         category_presets=parse_category_presets(cfg.category_presets_json),
         hero_image_url=cfg.hero_image_url,
+        default_hero_image_url=default_hero_image_url,
         header_image_url=header_image_url,
         tzid=cfg.timezone,
         notifications_enabled=cfg.notifications_enabled,

@@ -4,7 +4,8 @@ import { toast } from 'sonner'
 import api from '@/lib/scheduleApi'
 
 // "Add photo" / "Change photo" on the listing photo. Opens the file picker and uploads.
-export default function HeroPhotoButton({ propertySlug, hasPhoto, onSaved, className = '' }) {
+// upload: optional (file) => Promise, for photos other than this listing's (the default photo).
+export default function HeroPhotoButton({ propertySlug, hasPhoto, onSaved, className = '', upload: uploadFn = null }) {
   const input = useRef(null)
   const [busy, setBusy] = useState(false)
 
@@ -12,7 +13,7 @@ export default function HeroPhotoButton({ propertySlug, hasPhoto, onSaved, class
     if (!file) return
     setBusy(true)
     try {
-      const cfg = await api.uploadPhoto(propertySlug, file)
+      const cfg = uploadFn ? await uploadFn(file) : await api.uploadPhoto(propertySlug, file)
       toast.success('Photo saved')
       onSaved?.(cfg)
     } catch (err) {

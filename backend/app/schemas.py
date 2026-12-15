@@ -41,6 +41,7 @@ class ConfigOut(BaseModel):
     event_presets: list[EventPresetOption] = Field(default_factory=list)
     category_presets: list[CategoryPresetOption] = Field(default_factory=list)
     hero_image_url: str
+    default_hero_image_url: str = ""
     header_image_url: str
     tzid: str
     notifications_enabled: bool
