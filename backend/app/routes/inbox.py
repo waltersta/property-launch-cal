@@ -25,7 +25,7 @@ from ..activity import actor_name, log_activity
 from ..auth import assert_property_admin, assert_super_admin, require_admin
 from ..database import SessionLocal, get_db
 from ..documents import MAX_FILE_BYTES, new_stored_name, remove_file, upload_dir
-from .. import inbox_match
+from .. import email_pdf, inbox_match
 from ..models import Document, InboxItem, PropertyConfig, utcnow
 from ..property import resolve_property
 
@@ -137,7 +137,7 @@ def process_received(data: dict) -> None:
         subject = data.get("subject") or ""
         body_text = ""
         try:
-            body_text = (_resend_get(f"/emails/receiving/{email_id}").get("text") or "")[:5000]
+            body_text = email_pdf.body_text(_resend_get(f"/emails/receiving/{email_id}"))[:20000]
         except Exception:  # noqa: BLE001
             logger.exception("Could not fetch inbound email body")
         attachments = []
@@ -150,9 +150,13 @@ def process_received(data: dict) -> None:
                     from_address=sender[:255], subject=subject, body_text=body_text)
         attachments = [a for a in attachments
                        if not inbox_match.is_ignored(db, a.get("filename") or "", a.get("content_type") or "")]
-        if not attachments:
-            db.add(InboxItem(**base))
         new_items = []
+        if not attachments:
+            item = InboxItem(**base)
+            body_to_pdf(item)  # the body may be the useful part (an invoice in the email text)
+            db.add(item)
+            if item.file_stored_as:
+                new_items.append(item)
         for att in attachments:
             stored = new_stored_name(att.get("filename") or "")
             dest = upload_dir() / stored
@@ -189,6 +193,38 @@ async def resend_webhook(request: Request, background: BackgroundTasks):
     if payload.get("type") == "email.received":
         background.add_task(process_received, payload.get("data") or {})
     return {"ok": True}
+
+
+def body_to_pdf(item: InboxItem) -> bool:
+    """Give an email with no attachment a PDF of its body, so it can be filed."""
+    if item.file_stored_as or not (item.body_text or "").strip():
+        return False
+    stored = new_stored_name("email.pdf")
+    dest = upload_dir() / stored
+    try:
+        size = email_pdf.write_email_pdf(dest, subject=item.subject or "", sender=item.from_address or "",
+                                         received_at=item.received_at or utcnow().isoformat(), body=item.body_text)
+    except Exception:  # noqa: BLE001
+        dest.unlink(missing_ok=True)
+        logger.exception("Could not make a PDF of the email body")
+        return False
+    item.file_name = email_pdf.pdf_file_name(item.subject or "", item.body_text)[:255]
+    item.file_stored_as, item.file_size, item.file_type = stored, size, "application/pdf"
+    return True
+
+
+def convert_body_only(db: Session) -> int:
+    """Once: make PDFs for emails already in the inbox that had no attachment."""
+    n = 0
+    for item in db.query(InboxItem).filter(InboxItem.filed.is_(False), InboxItem.file_stored_as == "").all():
+        if not (item.body_text or "").strip() and item.email_id and os.getenv("RESEND_API_KEY", "").strip():
+            try:  # stored before HTML bodies were read: fetch it again
+                item.body_text = email_pdf.body_text(_resend_get(f"/emails/receiving/{item.email_id}"))[:20000]
+            except Exception:  # noqa: BLE001
+                logger.exception("Could not fetch email %s again", item.email_id)
+        if body_to_pdf(item):
+            n += 1
+    return n
 
 
 def item_out(i: InboxItem, suggestion: dict | None = None, document_name: str = "") -> dict:

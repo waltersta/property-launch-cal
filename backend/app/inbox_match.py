@@ -23,7 +23,7 @@ GENERIC = {
     "file", "files", "scan", "scanned", "copy", "final", "draft", "signed", "sign", "executed", "page",
     "pages", "pdf", "png", "jpg", "jpeg", "heic", "doc", "docx", "type", "new", "updated", "revised",
     "version", "seller", "sellers", "buyer", "buyers", "property", "home", "house", "inspection", "inspections",
-    "fwd", "re", "attachment", "image", "img",
+    "fwd", "re", "attachment", "image", "img", "from", "inc", "llc", "email",
     # address words
     "ave", "avenue", "st", "street", "rd", "road", "dr", "drive", "ln", "lane", "ct", "court", "blvd",
     "way", "pl", "place", "cir", "circle", "hwy", "unit", "apt", "santa", "cruz", "ca", "california",
@@ -77,7 +77,8 @@ def clean_title(file_name: str, cfg: PropertyConfig | None = None) -> str:
     """A document name from a file name: no extension, numbers, dates or address."""
     base = re.sub(r"\.[A-Za-z0-9]{1,5}$", "", file_name or "")
     street = {"ave", "avenue", "st", "street", "rd", "road", "dr", "drive", "ln", "lane", "ct", "court", "blvd",
-              "way", "pl", "place", "cir", "circle", "hwy", "santa", "cruz", "ca", "california", "on", "for", "pdf"}
+              "way", "pl", "place", "cir", "circle", "hwy", "santa", "cruz", "ca", "california", "on", "for", "pdf",
+              "from", "fwd", "fw", "re", "inc", "llc"}
     skip = street | MONTHS | listing_words(cfg)
     words = [w for w in _words(base) if not any(c.isdigit() for c in w) and w not in skip and len(w) > 1]
     kind = next((w for w in words if w in INVOICE_WORDS), "")

@@ -23,6 +23,12 @@ def _inbox_startup(db) -> None:
             n = file_pending(db)
             set_setting(db, "inbox_matcher_ran", True)
             logging.getLogger(__name__).info("Inbox matcher filed %s waiting item(s)", n)
+        if not get_setting(db, "inbox_body_pdf_ran"):
+            from .routes.inbox import convert_body_only
+
+            n = convert_body_only(db)
+            set_setting(db, "inbox_body_pdf_ran", True)
+            logging.getLogger(__name__).info("Made PDFs for %s email(s) with no attachment", n)
         db.commit()
     except Exception:  # noqa: BLE001
         db.rollback()
