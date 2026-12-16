@@ -351,7 +351,7 @@ export default function TimelineImportDialog({
           )}
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter sticky className="gap-2 sm:gap-0">
           <Button type="button" variant="outline" className="rounded-none" onClick={() => handleClose(false)}>
             Cancel
           </Button>

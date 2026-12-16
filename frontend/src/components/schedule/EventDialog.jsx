@@ -357,7 +357,7 @@ export default function EventDialog({
               </span>
             </label>
           </div>
-          <DialogFooter>
+          <DialogFooter sticky>
             <Button type="button" variant="outline" className="rounded-none" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>

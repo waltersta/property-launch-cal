@@ -396,7 +396,7 @@ export default function DocumentDialog({ open, onOpenChange, initial, onSubmit, 
 
           {!initial && <StarterCheckbox checked={addToStarter} onChange={setAddToStarter} dealType={dealType} />}
 
-          <DialogFooter>
+          <DialogFooter sticky>
             <Button type="button" variant="outline" className="rounded-none" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>

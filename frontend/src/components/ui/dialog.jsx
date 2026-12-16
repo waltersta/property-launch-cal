@@ -52,8 +52,18 @@ export function DialogHeader({ className, ...props }) {
   return <div className={cn('flex flex-col space-y-1.5 text-center sm:text-left', className)} {...props} />
 }
 
-export function DialogFooter({ className, ...props }) {
-  return <div className={cn('flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2', className)} {...props} />
+// sticky: for a dialog that scrolls (max-h + overflow-y-auto, p-6): the buttons stay at the bottom of the window.
+export function DialogFooter({ className, sticky = false, ...props }) {
+  return (
+    <div
+      className={cn(
+        'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2',
+        sticky && 'sticky -bottom-6 z-10 -mx-6 -mb-6 border-t border-zinc-200 bg-white px-6 py-4',
+        className,
+      )}
+      {...props}
+    />
+  )
 }
 
 export function DialogTitle({ className, ...props }) {
