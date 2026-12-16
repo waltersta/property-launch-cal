@@ -3,6 +3,8 @@ import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import tx, { CONTACT_ROLES, contactLabel, errorText } from '@/lib/txApi'
 import { Button } from '@/components/ui/button'
+import SortHeader from '@/components/ui/SortHeader'
+import { useTableSort } from '@/lib/useTableSort'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -98,7 +100,18 @@ function ContactDialog({ open, onOpenChange, contacts, initial, onSubmit }) {
 export default function ContactsSection({ slug, listingContacts, contacts, isAdmin, onChanged }) {
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(null)
-  const shown = isAdmin ? listingContacts : listingContacts.filter((x) => x.client_visible)
+  const visible = isAdmin ? listingContacts : listingContacts.filter((x) => x.client_visible)
+  const { sorted: shown, sort, toggle } = useTableSort(
+    visible,
+    {
+      role: (lc) => lc.role,
+      name: (lc) => contactLabel(lc.contact),
+      phone: (lc) => lc.contact?.phone,
+      email: (lc) => lc.contact?.email,
+      client: (lc) => Boolean(lc.client_visible),
+    },
+    'listing_contacts',
+  )
 
   const save = async ({ contact, existingId, role, client_visible }) => {
     try {
@@ -143,11 +156,11 @@ export default function ContactsSection({ slug, listingContacts, contacts, isAdm
         <table className="w-full text-sm font-body" data-testid="contacts-table">
           <thead>
             <tr className="bg-zinc-50 text-left text-xs uppercase tracking-widest text-zinc-500">
-              <th className="px-4 py-3 font-medium">Role</th>
-              <th className="px-4 py-3 font-medium">Name</th>
-              <th className="px-4 py-3 font-medium">Phone</th>
-              <th className="px-4 py-3 font-medium">Email</th>
-              {isAdmin && <th className="px-4 py-3 font-medium">Client</th>}
+              <SortHeader label="Role" column="role" sort={sort} onSort={toggle} />
+              <SortHeader label="Name" column="name" sort={sort} onSort={toggle} />
+              <SortHeader label="Phone" column="phone" sort={sort} onSort={toggle} />
+              <SortHeader label="Email" column="email" sort={sort} onSort={toggle} />
+              {isAdmin && <SortHeader label="Client" column="client" sort={sort} onSort={toggle} />}
               {isAdmin && <th className="px-4 py-3 w-24" />}
             </tr>
           </thead>

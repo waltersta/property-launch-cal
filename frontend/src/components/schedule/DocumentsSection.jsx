@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Check, Download, ExternalLink, ListPlus, Mail, Paperclip, Pencil, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import SortHeader from '@/components/ui/SortHeader'
+import { useTableSort } from '@/lib/useTableSort'
 import DocumentDialog from '@/components/schedule/DocumentDialog'
 import InboxPanel from '@/components/tx/InboxPanel'
 import RequestDialog from '@/components/tx/RequestDialog'
@@ -98,6 +100,22 @@ export default function DocumentsSection({
     onQuickUpdate(doc, { signers })
   }
 
+  const STATUS_RANK = { Needed: 0, Requested: 1, Received: 2, 'Not applicable': 3 }
+  const { sorted: rows, sort, toggle } = useTableSort(
+    documents,
+    {
+      name: (d) => d.name,
+      supplied_by: (d) => d.supplied_by,
+      status: (d) => STATUS_RANK[d.status] ?? 0,
+      requested: (d) => d.requested_on,
+      received: (d) => d.received_on,
+      signatures: (d) => (d.signers?.length ? d.signers.filter((s) => !s.signed).length : null),
+      file: (d) => d.file_name || d.link_url || null,
+      client: (d) => Boolean(d.client_visible),
+    },
+    'documents',
+  )
+
   const cols = isAdmin ? 9 : 7
 
   return (
@@ -141,14 +159,14 @@ export default function DocumentsSection({
         <table className="w-full text-sm font-body" data-testid="documents-table">
           <thead>
             <tr className="bg-zinc-50 text-left text-xs uppercase tracking-widest text-zinc-500">
-              <th className="px-4 py-3 font-medium min-w-[200px]">Document</th>
-              <th className="px-4 py-3 font-medium">Supplied by</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Requested</th>
-              <th className="px-4 py-3 font-medium">Received</th>
-              <th className="px-4 py-3 font-medium min-w-[180px]">Signatures</th>
-              <th className="px-4 py-3 font-medium">File</th>
-              {isAdmin && <th className="px-4 py-3 font-medium">Client</th>}
+              <SortHeader label="Document" column="name" sort={sort} onSort={toggle} className="min-w-[200px]" />
+              <SortHeader label="Supplied by" column="supplied_by" sort={sort} onSort={toggle} />
+              <SortHeader label="Status" column="status" sort={sort} onSort={toggle} />
+              <SortHeader label="Requested" column="requested" sort={sort} onSort={toggle} />
+              <SortHeader label="Received" column="received" sort={sort} onSort={toggle} />
+              <SortHeader label="Signatures" column="signatures" sort={sort} onSort={toggle} className="min-w-[180px]" />
+              <SortHeader label="File" column="file" sort={sort} onSort={toggle} />
+              {isAdmin && <SortHeader label="Client" column="client" sort={sort} onSort={toggle} />}
               {isAdmin && <th className="px-4 py-3 w-24" />}
             </tr>
           </thead>
@@ -160,7 +178,7 @@ export default function DocumentsSection({
                 </td>
               </tr>
             ) : (
-              documents.map((d) => (
+              rows.map((d) => (
                 <tr key={d.id} className="border-t border-zinc-100 align-top">
                   <td className="px-4 py-3">
                     <p className="text-zinc-950 font-medium">{d.name}</p>

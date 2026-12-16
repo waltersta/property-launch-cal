@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { NOTE_STATUSES } from '@/lib/scheduleApi'
 import { Button } from '@/components/ui/button'
+import SortHeader from '@/components/ui/SortHeader'
+import { useTableSort } from '@/lib/useTableSort'
 import NoteDialog from '@/components/schedule/NoteDialog'
 
 function formatTimestamp(iso) {
@@ -20,6 +22,16 @@ function formatTimestamp(iso) {
 export default function NotesSection({ notes, isAdmin, onSave, onDelete }) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState(null)
+  const { sorted: rows, sort, toggle } = useTableSort(
+    notes,
+    {
+      time: (n) => n.recorded_at,
+      party: (n) => n.responsible_party,
+      status: (n) => n.status,
+      description: (n) => n.description,
+    },
+    'notes',
+  )
 
   const openNew = () => {
     setEditing(null)
@@ -53,10 +65,10 @@ export default function NotesSection({ notes, isAdmin, onSave, onDelete }) {
         <table className="w-full text-sm font-body" data-testid="notes-table">
           <thead>
             <tr className="bg-zinc-50 text-left text-xs uppercase tracking-widest text-zinc-500">
-              <th className="px-4 py-3 font-medium">Timestamp</th>
-              <th className="px-4 py-3 font-medium">Responsible party</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium min-w-[200px]">Description</th>
+              <SortHeader label="Timestamp" column="time" sort={sort} onSort={toggle} />
+              <SortHeader label="Responsible party" column="party" sort={sort} onSort={toggle} />
+              <SortHeader label="Status" column="status" sort={sort} onSort={toggle} />
+              <SortHeader label="Description" column="description" sort={sort} onSort={toggle} className="min-w-[200px]" />
               {isAdmin && <th className="px-4 py-3 w-24" />}
             </tr>
           </thead>
@@ -68,7 +80,7 @@ export default function NotesSection({ notes, isAdmin, onSave, onDelete }) {
                 </td>
               </tr>
             ) : (
-              notes.map((n) => (
+              rows.map((n) => (
                 <tr key={n.id} className="border-t border-zinc-100 align-top">
                   <td className="px-4 py-3 text-zinc-700 whitespace-nowrap">{formatTimestamp(n.recorded_at)}</td>
                   <td className="px-4 py-3 text-zinc-950 font-medium">{n.responsible_party || '—'}</td>

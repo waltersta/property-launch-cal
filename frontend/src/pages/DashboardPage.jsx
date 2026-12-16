@@ -8,6 +8,8 @@ import tx, { CONTACT_ROLES, contactLabel, errorText, shortDate } from '@/lib/txA
 import InboxPanel from '@/components/tx/InboxPanel'
 import AllListingsCalendar from '@/components/tx/AllListingsCalendar'
 import { Button } from '@/components/ui/button'
+import SortHeader from '@/components/ui/SortHeader'
+import { useTableSort } from '@/lib/useTableSort'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -23,19 +25,32 @@ function dueText(n) {
   return `in ${n} day${n === 1 ? '' : 's'}`
 }
 
-function ListingsTable({ rows, onOpen }) {
+function ListingsTable({ rows: allRows, onOpen }) {
+  const { sorted: rows, sort, toggle } = useTableSort(
+    allRows,
+    {
+      name: (r) => r.name,
+      deadline: (r) => r.next_deadline?.days,
+      late: (r) => r.overdue_deadlines?.length || 0,
+      event: (r) => r.next_event?.date,
+      documents: (r) => (r.docs_total ? r.docs_total - (r.docs_received || 0) : null),
+      signatures: (r) => r.signatures_outstanding || 0,
+      inbox: (r) => r.inbox || 0,
+    },
+    'dashboard_listings',
+  )
   return (
     <div className="overflow-x-auto border border-zinc-200">
       <table className="w-full text-sm font-body" data-testid="dashboard-table">
         <thead>
           <tr className="bg-zinc-50 text-left text-xs uppercase tracking-widest text-zinc-500">
-            <th className="px-4 py-3 font-medium">Listing</th>
-            <th className="px-4 py-3 font-medium">Next deadline</th>
-            <th className="px-4 py-3 font-medium">Late</th>
-            <th className="px-4 py-3 font-medium">Next event</th>
-            <th className="px-4 py-3 font-medium">Documents</th>
-            <th className="px-4 py-3 font-medium">Signatures</th>
-            <th className="px-4 py-3 font-medium">Inbox</th>
+            <SortHeader label="Listing" column="name" sort={sort} onSort={toggle} />
+            <SortHeader label="Next deadline" column="deadline" sort={sort} onSort={toggle} />
+            <SortHeader label="Late" column="late" sort={sort} onSort={toggle} />
+            <SortHeader label="Next event" column="event" sort={sort} onSort={toggle} />
+            <SortHeader label="Documents" column="documents" sort={sort} onSort={toggle} />
+            <SortHeader label="Signatures" column="signatures" sort={sort} onSort={toggle} />
+            <SortHeader label="Inbox" column="inbox" sort={sort} onSort={toggle} />
           </tr>
         </thead>
         <tbody>
@@ -130,9 +145,19 @@ function ContactsEditor({ contacts, onChanged }) {
   }
 
   const q = filter.trim().toLowerCase()
-  const shown = contacts
+  const filtered = contacts
     .filter((c) => !q || [c.name, c.company, c.role, c.email, c.phone].join(' ').toLowerCase().includes(q))
     .sort((a, b) => contactLabel(a).localeCompare(contactLabel(b)))
+  const { sorted: shown, sort, toggle } = useTableSort(
+    filtered,
+    {
+      name: (c) => contactLabel(c),
+      role: (c) => c.role,
+      phone: (c) => c.phone,
+      email: (c) => c.email,
+    },
+    'dashboard_contacts',
+  )
 
   const save = async (e) => {
     e.preventDefault()
@@ -161,10 +186,10 @@ function ContactsEditor({ contacts, onChanged }) {
         <table className="w-full text-sm font-body" data-testid="contacts-editor">
           <thead>
             <tr className="bg-zinc-50 text-left text-xs uppercase tracking-widest text-zinc-500">
-              <th className="px-4 py-3 font-medium">Name</th>
-              <th className="px-4 py-3 font-medium">Role</th>
-              <th className="px-4 py-3 font-medium">Phone</th>
-              <th className="px-4 py-3 font-medium">Email</th>
+              <SortHeader label="Name" column="name" sort={sort} onSort={toggle} />
+              <SortHeader label="Role" column="role" sort={sort} onSort={toggle} />
+              <SortHeader label="Phone" column="phone" sort={sort} onSort={toggle} />
+              <SortHeader label="Email" column="email" sort={sort} onSort={toggle} />
               <th className="px-4 py-3 w-24" />
             </tr>
           </thead>

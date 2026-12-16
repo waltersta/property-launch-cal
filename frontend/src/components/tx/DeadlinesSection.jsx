@@ -4,6 +4,8 @@ import { toast } from 'sonner'
 import api from '@/lib/scheduleApi'
 import tx, { daysUntil, errorText, shortDate } from '@/lib/txApi'
 import { Button } from '@/components/ui/button'
+import SortHeader from '@/components/ui/SortHeader'
+import { useTableSort } from '@/lib/useTableSort'
 import { Input } from '@/components/ui/input'
 import ContractReviewDialog from '@/components/tx/ContractReviewDialog'
 import DeadlineDialog from '@/components/tx/DeadlineDialog'
@@ -99,7 +101,19 @@ export default function DeadlinesSection({ slug, config, deadlines, isAdmin, onC
     onChanged()
   }
 
-  const shown = isAdmin ? deadlines : deadlines.filter((d) => d.client_visible)
+  const visible = isAdmin ? deadlines : deadlines.filter((d) => d.client_visible)
+  const { sorted: shown, sort, toggle } = useTableSort(
+    visible,
+    {
+      name: (d) => d.name,
+      rule: (d) => ruleLabel(d),
+      due: (d) => d.due_on,
+      status: (d) => (d.done ? 100000 : d.due_on ? daysUntil(d.due_on) : null),
+      done: (d) => Boolean(d.done),
+      client: (d) => Boolean(d.client_visible),
+    },
+    'deadlines',
+  )
 
   return (
     <section className="max-w-7xl mx-auto px-6 sm:px-10 py-12 sm:py-16 border-t border-zinc-100" id="deadlines">
@@ -165,12 +179,12 @@ export default function DeadlinesSection({ slug, config, deadlines, isAdmin, onC
         <table className="w-full text-sm font-body" data-testid="deadlines-table">
           <thead>
             <tr className="bg-zinc-50 text-left text-xs uppercase tracking-widest text-zinc-500">
-              <th className="px-4 py-3 font-medium min-w-[220px]">Deadline</th>
-              {isAdmin && <th className="px-4 py-3 font-medium">Rule</th>}
-              <th className="px-4 py-3 font-medium">Due</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              {isAdmin && <th className="px-4 py-3 font-medium">Done</th>}
-              {isAdmin && <th className="px-4 py-3 font-medium">Client</th>}
+              <SortHeader label="Deadline" column="name" sort={sort} onSort={toggle} className="min-w-[220px]" />
+              {isAdmin && <SortHeader label="Rule" column="rule" sort={sort} onSort={toggle} />}
+              <SortHeader label="Due" column="due" sort={sort} onSort={toggle} />
+              <SortHeader label="Status" column="status" sort={sort} onSort={toggle} />
+              {isAdmin && <SortHeader label="Done" column="done" sort={sort} onSort={toggle} />}
+              {isAdmin && <SortHeader label="Client" column="client" sort={sort} onSort={toggle} />}
               {isAdmin && <th className="px-4 py-3 w-24" />}
             </tr>
           </thead>
