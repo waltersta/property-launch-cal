@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronDown, Download, LayoutDashboard, Link2, Mail, MousePointer2, MousePointerClick, MoveRight, Plus, Upload } from 'lucide-react'
 import { toast, Toaster } from 'sonner'
@@ -77,6 +77,22 @@ export default function SchedulePage() {
   const [showDealMenu, setShowDealMenu] = useState(false)
   const [dealSort, setDealSort] = useState(savedDealSort)
   const sortedDeals = useMemo(() => sortDeals(dealCalendars, dealSort), [dealCalendars, dealSort])
+  const dealMenuRef = useRef(null)
+
+  // Close the listing menu on a click outside it, or Esc.
+  useEffect(() => {
+    if (!showDealMenu) return undefined
+    const onDown = (e) => {
+      if (dealMenuRef.current && !dealMenuRef.current.contains(e.target)) setShowDealMenu(false)
+    }
+    const onKey = (e) => e.key === 'Escape' && setShowDealMenu(false)
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [showDealMenu])
   const [agentProfile, setAgentProfileState] = useState(() => getAgentProfile())
   const [onboardingOpen, setOnboardingOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -535,7 +551,7 @@ export default function SchedulePage() {
               <span className="ml-3 border border-white/30 px-2 py-0.5">Admin</span>
             )}
           </p>
-          <div className="relative inline-block">
+          <div className="relative inline-block" ref={dealMenuRef}>
             {isAdmin && !isShare ? (
               <button
                 type="button"
