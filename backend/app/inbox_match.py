@@ -32,7 +32,7 @@ GENERIC = {
 # Built-in: a word in the file name points to a word in the document name.
 ALIASES = {
     "termite": "pest", "termites": "pest", "wdo": "pest", "wood": "pest", "pest": "pest",
-    "prelim": "preliminary", "preliminary": "preliminary", "title": "preliminary",
+    "prelim": "preliminary", "prelims": "preliminary", "preliminary": "preliminary", "title": "preliminary", "ptr": "preliminary",
     "tds": "tds", "spq": "spq", "nhd": "nhd", "hazard": "nhd",
     "roof": "roof", "roofing": "roof", "well": "well", "realist": "realist",
 }
