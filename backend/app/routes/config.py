@@ -13,7 +13,14 @@ from ..property import resolve_property
 from ..schemas import ConfigOut, ConfigUpdate
 from ..event_presets import dump_category_presets, dump_event_presets
 from ..listing_parties import dump_listing_parties
-from ..site_brand import DEFAULT_HEADER_IMAGE_URL, get_default_photo_url, get_site_header_url, set_default_photo_url
+from ..site_brand import (
+    DEFAULT_HEADER_IMAGE_URL,
+    get_custom_default_photo_url,
+    get_default_photo_url,
+    get_site_header_url,
+    set_default_photo_url,
+    set_site_header_url,
+)
 from ..serializers import config_to_out
 
 from ..activity import actor_name, log_activity
@@ -206,11 +213,16 @@ def get_photo(name: str):
 
 class DefaultPhotoOut(BaseModel):
     default_photo_url: str
+    custom: bool = False  # False: the built-in photo
+
+
+def _default_out(db: Session) -> "DefaultPhotoOut":
+    return DefaultPhotoOut(default_photo_url=get_default_photo_url(db), custom=bool(get_custom_default_photo_url(db)))
 
 
 @router.get("/default-photo", response_model=DefaultPhotoOut)
 def get_default_photo(db: Session = Depends(get_db), ctx=Depends(require_admin)):
-    return DefaultPhotoOut(default_photo_url=get_default_photo_url(db))
+    return _default_out(db)
 
 
 @router.post("/default-photo", response_model=DefaultPhotoOut)
@@ -218,18 +230,34 @@ async def upload_default_photo(file: UploadFile = File(...), db: Session = Depen
     """Upload the photo shown on every listing that has no photo of its own."""
     assert_super_admin(ctx)
     name = await _save_photo(file)
-    _remove_uploaded_photo(get_default_photo_url(db))
+    _remove_uploaded_photo(get_custom_default_photo_url(db))
     set_default_photo_url(db, PHOTO_PREFIX + name)
     log_activity(db, None, actor_name(db, ctx), "settings", f"Changed the default listing photo ({file.filename})")
     db.commit()
-    return DefaultPhotoOut(default_photo_url=get_default_photo_url(db))
+    return _default_out(db)
 
 
 @router.delete("/default-photo", response_model=DefaultPhotoOut)
 def remove_default_photo(db: Session = Depends(get_db), ctx=Depends(require_admin)):
     assert_super_admin(ctx)
-    _remove_uploaded_photo(get_default_photo_url(db))
+    _remove_uploaded_photo(get_custom_default_photo_url(db))
     set_default_photo_url(db, "")
-    log_activity(db, None, actor_name(db, ctx), "settings", "Removed the default listing photo")
+    log_activity(db, None, actor_name(db, ctx), "settings", "Went back to the built-in default photo")
     db.commit()
-    return DefaultPhotoOut(default_photo_url="")
+    return _default_out(db)
+
+
+class HeaderOut(BaseModel):
+    header_image_url: str
+
+
+@router.post("/header-image", response_model=HeaderOut)
+async def upload_header_image(file: UploadFile = File(...), db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    """Upload the banner shown above the photo on every listing."""
+    assert_super_admin(ctx)
+    name = await _save_photo(file)
+    _remove_uploaded_photo(get_site_header_url(db))
+    set_site_header_url(db, PHOTO_PREFIX + name)
+    log_activity(db, None, actor_name(db, ctx), "settings", f"Changed the header banner ({file.filename})")
+    db.commit()
+    return HeaderOut(header_image_url=get_site_header_url(db))

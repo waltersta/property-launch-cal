@@ -159,6 +159,12 @@ const api = {
     return axios.post(`${API}/config/default-photo`, form, { headers: adminHeaders() }).then((r) => r.data)
   },
 
+  uploadHeaderImage: (file) => {
+    const form = new FormData()
+    form.append('file', file)
+    return axios.post(`${API}/config/header-image`, form, { headers: adminHeaders() }).then((r) => r.data)
+  },
+
   removeDefaultPhoto: () => axios.delete(`${API}/config/default-photo`, { headers: adminHeaders() }).then((r) => r.data),
 
   uploadDocumentFile: (id, file) => {

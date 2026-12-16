@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from .models import PropertyConfig, SiteBrand, utcnow
 
 DEFAULT_HEADER_IMAGE_URL = "/header.png"
+BUILTIN_DEFAULT_PHOTO_URL = "/default-listing.jpg"  # ships with the app (frontend/public)
 
 
 def ensure_site_brand(db: Session) -> SiteBrand:
@@ -44,8 +45,13 @@ def set_site_header_url(db: Session, url: str) -> SiteBrand:
     return row
 
 
-def get_default_photo_url(db: Session) -> str:
+def get_custom_default_photo_url(db: Session) -> str:
     return (ensure_site_brand(db).default_photo_url or "").strip()
+
+
+def get_default_photo_url(db: Session) -> str:
+    """The uploaded default photo, else the built-in one."""
+    return get_custom_default_photo_url(db) or BUILTIN_DEFAULT_PHOTO_URL
 
 
 def set_default_photo_url(db: Session, url: str) -> None:

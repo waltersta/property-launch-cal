@@ -7,26 +7,31 @@ import { Button } from '@/components/ui/button'
 // Site-wide: the photo every listing shows until it has a photo of its own.
 export default function DefaultPhotoPanel({ onSaved }) {
   const [url, setUrl] = useState('')
+  const [custom, setCustom] = useState(false)
+
+  const show = (r) => {
+    setUrl(r.default_photo_url || '')
+    setCustom(Boolean(r.custom))
+  }
 
   useEffect(() => {
-    api.getDefaultPhoto().then((r) => setUrl(r.default_photo_url || '')).catch(() => {})
+    api.getDefaultPhoto().then(show).catch(() => {})
   }, [])
 
   const upload = async (file) => {
     const r = await api.uploadDefaultPhoto(file)
-    setUrl(r.default_photo_url || '')
+    show(r)
     return r
   }
 
   const remove = async () => {
-    if (!window.confirm('Remove the default photo? Listings without their own photo will show a dark background.')) return
+    if (!window.confirm('Go back to the built-in photo?')) return
     try {
-      await api.removeDefaultPhoto()
-      setUrl('')
-      toast.success('Default photo removed')
+      show(await api.removeDefaultPhoto())
+      toast.success('Built-in photo restored')
       onSaved?.()
     } catch {
-      toast.error('Could not remove the default photo')
+      toast.error('Could not change the default photo')
     }
   }
 
@@ -42,15 +47,16 @@ export default function DefaultPhotoPanel({ onSaved }) {
           style={url ? { backgroundImage: `url("${url}")` } : undefined}
           aria-label={url ? 'Default photo' : 'No default photo'}
         />
+        <span className="text-xs text-zinc-500 font-body">{custom ? 'Your photo.' : 'Built-in photo.'}</span>
         <HeroPhotoButton
-          hasPhoto={Boolean(url)}
+          hasPhoto={custom}
           upload={upload}
           onSaved={() => onSaved?.()}
           className="!border-zinc-300 !bg-zinc-950 hover:!bg-zinc-800"
         />
-        {url && (
+        {custom && (
           <Button type="button" variant="ghost" className="rounded-none text-xs text-red-600" onClick={remove}>
-            Remove default photo
+            Use built-in photo
           </Button>
         )}
       </div>

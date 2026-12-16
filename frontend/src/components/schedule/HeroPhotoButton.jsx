@@ -5,7 +5,16 @@ import api from '@/lib/scheduleApi'
 
 // "Add photo" / "Change photo" on the listing photo. Opens the file picker and uploads.
 // upload: optional (file) => Promise, for photos other than this listing's (the default photo).
-export default function HeroPhotoButton({ propertySlug, hasPhoto, onSaved, className = '', upload: uploadFn = null }) {
+export default function HeroPhotoButton({
+  propertySlug,
+  hasPhoto,
+  onSaved,
+  className = '',
+  upload: uploadFn = null,
+  addLabel = 'Add photo',
+  changeLabel = 'Change photo',
+  savedMessage = 'Photo saved',
+}) {
   const input = useRef(null)
   const [busy, setBusy] = useState(false)
 
@@ -14,7 +23,7 @@ export default function HeroPhotoButton({ propertySlug, hasPhoto, onSaved, class
     setBusy(true)
     try {
       const cfg = uploadFn ? await uploadFn(file) : await api.uploadPhoto(propertySlug, file)
-      toast.success('Photo saved')
+      toast.success(savedMessage)
       onSaved?.(cfg)
     } catch (err) {
       toast.error(err?.response?.data?.detail || 'Could not save the photo')
@@ -31,7 +40,7 @@ export default function HeroPhotoButton({ propertySlug, hasPhoto, onSaved, class
       <button type="button" disabled={busy} onClick={() => input.current?.click()}
         className={`inline-flex items-center gap-1.5 border border-white/40 bg-black/30 px-3 py-1.5 text-xs uppercase tracking-widest text-white hover:bg-black/50 disabled:opacity-60 ${className}`}>
         <ImagePlus className="h-4 w-4" />
-        {busy ? 'Uploading…' : hasPhoto ? 'Change photo' : 'Add photo'}
+        {busy ? 'Uploading…' : hasPhoto ? changeLabel : addLabel}
       </button>
     </>
   )

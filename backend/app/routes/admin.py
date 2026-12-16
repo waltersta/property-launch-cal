@@ -50,7 +50,12 @@ def update_site_brand(
     db: Session = Depends(get_db),
 ):
     assert_super_admin(ctx)
+    from .config import _remove_uploaded_photo
+
+    old = get_site_header_url(db)
     row = set_site_header_url(db, body.header_image_url)
+    if old != get_site_header_url(db):
+        _remove_uploaded_photo(old)
     return SiteBrandOut(header_image_url=get_site_header_url(db))
 
 
