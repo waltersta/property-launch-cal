@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
+import { confirmNear } from '../../lib/confirmNear'
 
 function readFileAsText(file) {
   return new Promise((resolve, reject) => {
@@ -147,7 +148,7 @@ export default function TimelineImportDialog({
 
   const handleImport = async () => {
     if (!drafts.length) return
-    if (mode === 'replace' && !window.confirm('Replace all existing events with the imported timeline?')) {
+    if (mode === 'replace' && !(await confirmNear('Replace all existing events with the imported timeline?', { confirmLabel: 'Replace' }))) {
       return
     }
     setImporting(true)

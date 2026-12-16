@@ -45,6 +45,7 @@ import { buildScheduleShareUrl } from '@/lib/shareUrls'
 import { getAgentProfile, setAgentProfile } from '@/lib/agentAuth'
 import OnboardingDialog from '@/components/schedule/OnboardingDialog'
 import TimelineImportDialog from '@/components/schedule/TimelineImportDialog'
+import { confirmNear } from '../lib/confirmNear'
 
 export default function SchedulePage() {
   const navigate = useNavigate()
@@ -399,7 +400,7 @@ export default function SchedulePage() {
   }
 
   const handleDelete = async (ev) => {
-    if (!window.confirm(`Delete "${ev.title}"?`)) return
+    if (!(await confirmNear(`Delete “${ev.title}”?`, { confirmLabel: 'Delete' }))) return
     try {
       await api.remove(ev.id)
       toast.success('Event deleted')
@@ -834,7 +835,7 @@ export default function SchedulePage() {
           await loadListingData(config.property_slug)
         }}
         onDelete={async (doc) => {
-          if (!window.confirm(`Delete “${doc.name}”${doc.file_name ? ' and its file' : ''}?`)) return
+          if (!(await confirmNear(`Delete “${doc.name}”${doc.file_name ? ' and its file' : ''}?`, { confirmLabel: 'Delete' }))) return
           await api.deleteDocument(doc.id)
           toast.success('Document deleted')
           await loadListingData(config.property_slug)
@@ -847,7 +848,7 @@ export default function SchedulePage() {
           }
         }}
         onRemoveFile={async (doc) => {
-          if (!window.confirm(`Remove the file from “${doc.name}”?`)) return null
+          if (!(await confirmNear(`Remove the file from “${doc.name}”?`, { confirmLabel: 'Remove' }))) return null
           const updated = await api.deleteDocumentFile(doc.id)
           toast.success('File removed')
           await loadListingData(config.property_slug)
@@ -908,7 +909,7 @@ export default function SchedulePage() {
           await loadListingData(config.property_slug)
         }}
         onDelete={async (note) => {
-          if (!window.confirm('Delete this note?')) return
+          if (!(await confirmNear('Delete this note?', { confirmLabel: 'Delete' }))) return
           await api.deleteNote(note.id)
           toast.success('Note deleted')
           await loadListingData(config.property_slug)

@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import ContactPicker from '@/components/tx/ContactPicker'
+import { confirmNear } from '../../lib/confirmNear'
 
 const emptyContact = { name: '', company: '', role: '', phone: '', email: '', notes: '' }
 
@@ -179,7 +180,7 @@ export default function ContactsSection({ slug, listingContacts, contacts, isAdm
                           <Pencil className="h-4 w-4" />
                         </Button>
                         <Button variant="ghost" size="sm" className="h-8 px-2 text-red-600" aria-label="Remove" onClick={async () => {
-                          if (!window.confirm(`Remove ${contactLabel(lc.contact)} from this listing? The saved contact stays.`)) return
+                          if (!(await confirmNear(`Remove ${contactLabel(lc.contact)} from this listing? The saved contact stays.`, { confirmLabel: 'Remove' }))) return
                           await tx.removeListingContact(lc.id)
                           onChanged()
                         }}>

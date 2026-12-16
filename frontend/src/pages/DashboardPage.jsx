@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { confirmNear } from '../lib/confirmNear'
 
 const section = 'max-w-7xl mx-auto px-6 sm:px-10 py-10 border-t border-zinc-100'
 const btn = 'rounded-none text-xs uppercase tracking-widest'
@@ -190,7 +191,7 @@ function ContactsEditor({ contacts, onChanged }) {
                         className="h-8 px-2 text-red-600"
                         aria-label="Delete"
                         onClick={async () => {
-                          if (!window.confirm(`Delete ${contactLabel(c)}? It is also removed from every listing.`)) return
+                          if (!(await confirmNear(`Delete ${contactLabel(c)}? It is also removed from every listing.`, { confirmLabel: 'Delete' }))) return
                           try {
                             await tx.deleteContact(c.id)
                             onChanged()

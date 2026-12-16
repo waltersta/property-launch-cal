@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import ContractReviewDialog from '@/components/tx/ContractReviewDialog'
 import DeadlineDialog from '@/components/tx/DeadlineDialog'
+import { confirmNear } from '../../lib/confirmNear'
 
 function leftLabel(d) {
   if (d.done) return { text: d.done_on ? `Done ${shortDate(d.done_on)}` : 'Done', cls: 'text-emerald-700' }
@@ -209,7 +210,7 @@ export default function DeadlinesSection({ slug, config, deadlines, isAdmin, onC
                             <Pencil className="h-4 w-4" />
                           </Button>
                           <Button variant="ghost" size="sm" className="h-8 px-2 text-red-600" aria-label="Delete" onClick={async () => {
-                            if (!window.confirm(`Delete “${d.name}” and its calendar entry?`)) return
+                            if (!(await confirmNear(`Delete “${d.name}” and its calendar entry?`, { confirmLabel: 'Delete' }))) return
                             await tx.deleteDeadline(d.id)
                             onChanged()
                           }}>

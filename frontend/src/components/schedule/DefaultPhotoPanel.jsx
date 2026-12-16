@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import api from '@/lib/scheduleApi'
 import HeroPhotoButton from '@/components/schedule/HeroPhotoButton'
 import { Button } from '@/components/ui/button'
+import { confirmNear } from '../../lib/confirmNear'
 
 // Site-wide: the photo every listing shows until it has a photo of its own.
 export default function DefaultPhotoPanel({ onSaved }) {
@@ -25,7 +26,7 @@ export default function DefaultPhotoPanel({ onSaved }) {
   }
 
   const remove = async () => {
-    if (!window.confirm('Go back to the built-in photo?')) return
+    if (!(await confirmNear('Go back to the built-in photo?', { confirmLabel: 'Use built-in', danger: false }))) return
     try {
       show(await api.removeDefaultPhoto())
       toast.success('Built-in photo restored')

@@ -7,6 +7,7 @@ import HeroPhotoButton from '@/components/schedule/HeroPhotoButton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { confirmNear } from '../../lib/confirmNear'
 
 export default function ListingHeroPanel({ propertySlug, config, onSaved }) {
   const [heroImageUrl, setHeroImageUrl] = useState('')
@@ -59,7 +60,7 @@ export default function ListingHeroPanel({ propertySlug, config, onSaved }) {
         />
         {current && (
           <Button type="button" variant="ghost" className="rounded-none text-xs text-red-600" disabled={saving}
-            onClick={() => window.confirm('Remove the photo from this listing?') && saveUrl('')}>
+            onClick={async () => (await confirmNear('Remove the photo from this listing?', { confirmLabel: 'Remove' })) && saveUrl('')}>
             Remove photo
           </Button>
         )}

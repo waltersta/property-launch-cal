@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import tx, { errorText } from '@/lib/txApi'
 import { Button } from '@/components/ui/button'
 import NewDocumentDialog from '@/components/tx/NewDocumentDialog'
+import { confirmNear } from '../../lib/confirmNear'
 
 function when(iso) {
   const d = new Date(iso)
@@ -42,7 +43,7 @@ export default function InboxPanel({ address, items, autoFiled = [], documents, 
     const doc = documents.find((d) => d.id === target)
     const body = { document_id: target }
     if (doc?.file_name) {
-      if (!window.confirm(`“${doc.name}” already has “${doc.file_name}”. Replace it?`)) return
+      if (!(await confirmNear(`“${doc.name}” already has “${doc.file_name}”. Replace it?`, { confirmLabel: 'Replace' }))) return
       body.replace = true
     }
     try {
@@ -196,7 +197,7 @@ export default function InboxPanel({ address, items, autoFiled = [], documents, 
                   </>
                 ))}
               <Button size="sm" variant="ghost" className="h-8 px-2 text-red-600" aria-label="Delete" onClick={async () => {
-                if (!window.confirm('Delete this emailed item?')) return
+                if (!(await confirmNear('Delete this emailed item?', { confirmLabel: 'Delete' }))) return
                 await tx.deleteInboxItem(item.id)
                 onChanged()
               }}>

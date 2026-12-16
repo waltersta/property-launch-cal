@@ -7,6 +7,7 @@ import HeroPhotoButton from '@/components/schedule/HeroPhotoButton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { confirmNear } from '../../lib/confirmNear'
 
 // Site-wide banner above the photo on every listing.
 export default function SiteHeaderPanel({ onSaved }) {
@@ -68,7 +69,7 @@ export default function SiteHeaderPanel({ onSaved }) {
         />
         {!builtIn && (
           <Button type="button" variant="ghost" className="rounded-none text-xs text-red-600" disabled={saving}
-            onClick={() => window.confirm('Go back to the built-in banner?') && saveUrl('', 'Built-in banner restored')}>
+            onClick={async () => (await confirmNear('Go back to the built-in banner?', { confirmLabel: 'Use built-in', danger: false })) && saveUrl('', 'Built-in banner restored')}>
             Use built-in banner
           </Button>
         )}
