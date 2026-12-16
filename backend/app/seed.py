@@ -175,6 +175,8 @@ def _migrate_sqlite_columns(engine) -> None:
             conn.execute(text("ALTER TABLE inbox_items ADD COLUMN undo_json TEXT DEFAULT ''"))
         if "completed" not in event_cols:
             conn.execute(text("ALTER TABLE events ADD COLUMN completed BOOLEAN DEFAULT 0"))
+        if "unattended" not in event_cols:
+            conn.execute(text("ALTER TABLE events ADD COLUMN unattended BOOLEAN DEFAULT 0"))
         conn.commit()
 
 

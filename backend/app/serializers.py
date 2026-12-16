@@ -73,6 +73,7 @@ def event_to_out(ev: Event) -> EventOut:
         visibility=ev.visibility or "public",
         required_parties=ev.required_parties,
         completed=bool(ev.completed),
+        unattended=bool(ev.unattended),
         pick_token=ev.pick_token,
         pick_token_created_at=ev.pick_token_created_at,
         created_at=ev.created_at,

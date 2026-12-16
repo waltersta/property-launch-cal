@@ -103,6 +103,7 @@ class Event(Base):
     visibility: Mapped[str] = mapped_column(String(16), default="public")
     required_parties_json: Mapped[str] = mapped_column(Text, default="[]")
     completed: Mapped[bool] = mapped_column(Boolean, default=False)
+    unattended: Mapped[bool] = mapped_column(Boolean, default=False)  # no one needs to be on site
     pick_token: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
     pick_token_created_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
     deadline_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)

@@ -8,6 +8,7 @@ from .models import Activity, Agent
 
 FIELD_LABELS = {
     "is_invoice": "invoice",
+    "unattended": "no one on site",
     "paid_on": "paid on",
     "paid_method": "how paid",
     "payer": "who pays",

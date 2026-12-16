@@ -32,6 +32,7 @@ const empty = {
   pick_owner: '',
   date_options: [],
   required_parties: [],
+  unattended: false,
   visibility: 'public',
   completed: false,
 }
@@ -65,6 +66,7 @@ export default function EventDialog({
           date_options: initial.date_options || [],
           required_parties: defaultPartiesForEvent(initial, listingParties),
           completed: Boolean(initial.completed),
+          unattended: Boolean(initial.unattended),
         })
         setRequestPick(initial.status === 'awaiting_pick')
       } else {
@@ -125,7 +127,8 @@ export default function EventDialog({
       assigned_phone: form.assigned_phone || '',
       assigned_email: form.assigned_email || '',
       pick_owner: form.pick_owner || '',
-      required_parties: form.required_parties || [],
+      required_parties: form.unattended ? [] : form.required_parties || [],
+      unattended: Boolean(form.unattended),
       completed: Boolean(form.completed),
       time: form.time || null,
       end_time: form.end_time || null,
@@ -152,8 +155,8 @@ export default function EventDialog({
       alert('Please choose a date')
       return
     }
-    if (!payload.required_parties?.length) {
-      alert('Select at least one party who must be on site')
+    if (!payload.unattended && !payload.required_parties?.length) {
+      alert('Select who must be on site, or check “No one needs to be there”')
       return
     }
     onSubmit(payload)
@@ -279,21 +282,27 @@ export default function EventDialog({
 
           <div className="border-t border-zinc-200 pt-4 space-y-2">
             <p className="overline text-zinc-500">Parties on site</p>
-            <p className="text-xs text-zinc-500 font-body">Who must attend — drives calendar colors and legend.</p>
-            <div className="flex flex-wrap gap-3">
-              {choices.map((name) => (
-                <label key={name} className="flex items-center gap-2 text-sm font-body cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={(form.required_parties || []).some(
-                      (p) => p === name || firstNameOnly(p) === firstNameOnly(name),
-                    )}
-                    onChange={() => toggleParty(name)}
-                  />
-                  {name}
-                </label>
-              ))}
-            </div>
+            <p className="text-xs text-zinc-500 font-body">Who must be there. This sets the calendar colors and legend.</p>
+            <label className="flex items-center gap-2 text-sm font-body cursor-pointer" data-testid="unattended">
+              <input type="checkbox" checked={Boolean(form.unattended)} onChange={(e) => update('unattended', e.target.checked)} />
+              No one needs to be there
+            </label>
+            {!form.unattended && (
+              <div className="flex flex-wrap gap-3">
+                {choices.map((name) => (
+                  <label key={name} className="flex items-center gap-2 text-sm font-body cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={(form.required_parties || []).some(
+                        (p) => p === name || firstNameOnly(p) === firstNameOnly(name),
+                      )}
+                      onChange={() => toggleParty(name)}
+                    />
+                    {name}
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="border-t border-zinc-200 pt-4 space-y-3">

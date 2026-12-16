@@ -75,6 +75,7 @@ export function displayPickOwner(owner, listingParties) {
 
 /** Who must participate — uses event.required_parties when set, else legacy rules. */
 export function getResponsibleParties(event, listingParties) {
+  if (event?.unattended) return []
   const configured = (event?.required_parties || []).filter(Boolean)
   if (configured.length) return configured
   const parties = listingParties || DEFAULT_LISTING_PARTIES
@@ -95,6 +96,7 @@ export function collectPartiesFromEvents(events, listingParties) {
 }
 
 function gradientForParties(parties, listingParties) {
+  if (!parties.length) return { background: '#f4f4f5', color: '#3f3f46' } // no one on site
   if (parties.length === 1) {
     const c = getPersonColor(parties[0], listingParties)
     return { background: c.bg, color: c.text }

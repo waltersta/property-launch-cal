@@ -75,10 +75,11 @@ def create_event(
         assigned_email=body.assigned_email,
         visibility=body.visibility,
         completed=body.completed,
+        unattended=body.unattended,
         order=body.order if body.order is not None else max_order + 1,
     )
     ev.date_options = body.date_options
-    ev.required_parties = body.required_parties
+    ev.required_parties = [] if body.unattended else body.required_parties
     ev.pick_history = []
     ev.updated_at = utcnow().isoformat()
     db.add(ev)
@@ -104,14 +105,16 @@ def update_event(
         raise HTTPException(status_code=404, detail="Event not found")
     assert_property_admin(_cfg_for_event(db, ev), ctx)
     data = body.model_dump(exclude_unset=True)
-    before = {k: getattr(ev, k) for k in ("title", "date", "end_date", "time", "end_time", "status", "category", "assigned_to", "completed", "visibility", "description")}
-    change = describe_changes(before, data, ("title", "date", "end_date", "time", "end_time", "status", "category", "assigned_to", "completed", "visibility", "description"))
+    before = {k: getattr(ev, k) for k in ("title", "date", "end_date", "time", "end_time", "status", "category", "assigned_to", "completed", "visibility", "description", "unattended")}
+    change = describe_changes(before, data, ("title", "date", "end_date", "time", "end_time", "status", "category", "assigned_to", "completed", "visibility", "description", "unattended"))
     if change:
         log_activity(db, ev.property_id, actor_name(db, ctx), "event", f"Changed event “{ev.title}”: {change}")
     if "date_options" in data:
         ev.date_options = data.pop("date_options")
     if "required_parties" in data:
         ev.required_parties = data.pop("required_parties")
+    if data.get("unattended"):
+        ev.required_parties = []
     for key, value in data.items():
         setattr(ev, key, value)
     if ev.status == "awaiting_pick":

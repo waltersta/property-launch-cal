@@ -115,6 +115,7 @@ class EventBase(BaseModel):
     visibility: Visibility = "public"
     required_parties: list[str] = Field(default_factory=list)
     completed: bool = False
+    unattended: bool = False
     order: int | None = None
 
 
@@ -139,6 +140,7 @@ class EventUpdate(BaseModel):
     visibility: Visibility | None = None
     required_parties: list[str] | None = None
     completed: bool | None = None
+    unattended: bool | None = None
     order: int | None = None
 
 
@@ -164,6 +166,7 @@ class EventOut(BaseModel):
     visibility: Visibility = "public"
     required_parties: list[str] = Field(default_factory=list)
     completed: bool = False
+    unattended: bool = False
     pick_token: str | None
     pick_token_created_at: str | None
     created_at: str
