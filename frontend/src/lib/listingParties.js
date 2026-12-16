@@ -1,7 +1,7 @@
 export const MAX_CLIENTS = 4
 
 export const DEFAULT_LISTING_PARTIES = {
-  agent: { name: 'Walter', email: '', color: '#e0e7ff' },
+  agent: { name: '', email: '', color: '#e0e7ff' },
   coordinator: { name: '', email: '', color: '#ddd6fe' },
   clients: [{ name: 'Client', email: '', color: '#fef3c7' }],
 }

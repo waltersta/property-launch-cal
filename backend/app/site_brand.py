@@ -2,7 +2,8 @@ from sqlalchemy.orm import Session
 
 from .models import PropertyConfig, SiteBrand, utcnow
 
-DEFAULT_HEADER_IMAGE_URL = "/header.png"
+DEFAULT_HEADER_IMAGE_URL = ""  # empty = built-in banner with the owner's name and email
+OLD_BUILTIN_HEADER = "/header.png"
 BUILTIN_DEFAULT_PHOTO_URL = "/default-listing.jpg"  # ships with the app (frontend/public)
 
 
@@ -25,14 +26,7 @@ def ensure_site_brand(db: Session) -> SiteBrand:
 
 def get_site_header_url(db: Session) -> str:
     row = ensure_site_brand(db)
-    url = (row.header_image_url or "").strip()
-    if not url:
-        if row.header_image_url != DEFAULT_HEADER_IMAGE_URL:
-            row.header_image_url = DEFAULT_HEADER_IMAGE_URL
-            row.updated_at = utcnow().isoformat()
-            db.commit()
-        return DEFAULT_HEADER_IMAGE_URL
-    return url
+    return (row.header_image_url or "").strip()
 
 
 def set_site_header_url(db: Session, url: str) -> SiteBrand:
@@ -58,3 +52,32 @@ def set_default_photo_url(db: Session, url: str) -> None:
     row = ensure_site_brand(db)
     row.default_photo_url = (url or "").strip()
     row.updated_at = utcnow().isoformat()
+
+
+def move_old_builtin_header(db: Session) -> None:
+    """Older copies used /header.png (a personal banner that shipped with the app) as the built-in banner.
+
+    Keep it for that copy by storing it as an uploaded banner. Copies that never used it get the
+    new built-in banner (owner name and email). Runs at startup; does nothing once moved.
+    """
+    import shutil
+    import uuid
+    from pathlib import Path
+
+    from .documents import upload_dir
+
+    row = ensure_site_brand(db)
+    if (row.header_image_url or "").strip() != OLD_BUILTIN_HEADER:
+        return
+    root = Path(__file__).resolve().parent.parent.parent / "frontend"
+    src = next((p for p in (root / "dist" / "header.png", root / "public" / "header.png") if p.is_file()), None)
+    if src is None:
+        row.header_image_url = ""
+    else:
+        photos = upload_dir() / "photos"
+        photos.mkdir(parents=True, exist_ok=True)
+        name = f"{uuid.uuid4().hex}.png"
+        shutil.copyfile(src, photos / name)
+        row.header_image_url = f"/api/config/photo/{name}"
+    row.updated_at = utcnow().isoformat()
+    db.commit()

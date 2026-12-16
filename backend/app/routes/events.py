@@ -304,7 +304,7 @@ def reset_events(
     if cfg.id != 1:
         raise HTTPException(
             status_code=400,
-            detail="Reset demo only applies to the primary seeded listing (rainbow-drive).",
+            detail="Reset demo only applies to the sample listing.",
         )
     apply_seed(db, preserve_passcode=True)
     return {"ok": True}

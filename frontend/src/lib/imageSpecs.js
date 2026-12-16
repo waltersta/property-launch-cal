@@ -1,6 +1,5 @@
 /** Guidance shown in admin — matches layout in SchedulePage + index.css */
 
-export const BUILTIN_HEADER_PATH = '/header.png'
 
 export const HERO_IMAGE_SPEC = {
   title: 'Photo guidelines',

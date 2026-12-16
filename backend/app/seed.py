@@ -11,7 +11,8 @@ from .links import ensure_pick_token
 from .event_factory import event_from_seed
 from .models import Event, PropertyConfig, ScheduleNote, utcnow
 from .property import slugify_property
-from .site_brand import DEFAULT_HEADER_IMAGE_URL, ensure_site_brand, set_site_header_url
+from .owner import fill_notify_email
+from .site_brand import DEFAULT_HEADER_IMAGE_URL, ensure_site_brand, move_old_builtin_header, set_site_header_url
 
 SEED_PATH = Path(__file__).resolve().parent.parent / "seed.json"
 
@@ -208,10 +209,9 @@ def init_db(db: Session) -> None:
         apply_seed(db, preserve_passcode=False)
     else:
         ensure_passcode_hash(db)
-        if not cfg.notify_email:
-            cfg.notify_email = "walter@831.net"
-            cfg.notifications_enabled = True
+        fill_notify_email(db)
         ensure_site_brand(db)
+        move_old_builtin_header(db)
         db.execute(
             text(
                 "UPDATE property_config SET schedule_type_label = 'Transaction schedule' "

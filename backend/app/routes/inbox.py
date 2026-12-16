@@ -1,7 +1,7 @@
 """Email-in: Resend posts received mail here; attachments land in the listing inbox.
 
 Render environment:
-  INBOUND_DOMAIN         e.g. docs.831.net  (listing address = <slug>@INBOUND_DOMAIN)
+  INBOUND_DOMAIN         e.g. docs.example.com  (listing address = <slug>@INBOUND_DOMAIN)
   RESEND_API_KEY         to fetch attachments
   RESEND_WEBHOOK_SECRET  whsec_... from the Resend webhook page
   INBOUND_ALLOWED_SENDERS  optional: comma list of addresses or @domains

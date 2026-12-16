@@ -2,6 +2,8 @@
 
 A reusable listing launch schedule for real estate: dual-month calendar, milestone timeline, client date-picking, admin editing, and `.ics` export.
 
+**New owner?** See [docs/new-owner.md](docs/new-owner.md) to set up your own copy.
+
 From your terminal, go to the project first (adjust the path if you cloned it elsewhere):
 
 ```bash
@@ -138,11 +140,11 @@ In admin mode, use **Import timeline** to paste a forwarded TC email or screensh
 
 1. Open the schedule, toggle **Admin**, enter your passcode.
 2. In **Send to client**, copy either link:
-   - **Schedule link** — full calendar + timeline (`/?view=share&property=rainbow-drive`).
-   - **Pick-a-date link** — key handover date choice only (`/pick/...?property=rainbow-drive`).
+   - **Schedule link** — full calendar + timeline (`/?view=share&property=sample-listing`).
+   - **Pick-a-date link** — key handover date choice only (`/pick/...?property=sample-listing`).
 
-Each listing has a `property_slug` in config (Rainbow Drive → `rainbow-drive`). Copied links include it automatically.
-3. When the client submits a date, you see a **green banner** on the admin page (polls every ~30s). Email goes to `walter@831.net` if SMTP is configured.
+Each listing has a `property_slug` in config (Sample Listing → `sample-listing`). Copied links include it automatically.
+3. When the client submits a date, you see a **green banner** on the admin page (polls every ~30s). Email goes to the listing’s notification email if SMTP is configured.
 
 ## Rebrand for a new listing
 

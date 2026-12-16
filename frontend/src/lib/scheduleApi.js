@@ -222,6 +222,10 @@ const api = {
 
   getAgentMe: () => axios.get(`${API}/agents/me`, { headers: adminHeaders() }).then((r) => r.data),
 
+  getOwner: () => axios.get(`${API}/config/owner`).then((r) => r.data),
+
+  updateOwner: (data) => axios.put(`${API}/config/owner`, data, { headers: adminHeaders() }).then((r) => r.data),
+
   getSiteBrand: () => axios.get(`${API}/admin/site-brand`, { headers: adminHeaders() }).then((r) => r.data),
 
   updateSiteBrand: (data) =>

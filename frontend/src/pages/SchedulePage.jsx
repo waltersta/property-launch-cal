@@ -44,6 +44,8 @@ import { composeScheduleEmail } from '@/lib/scheduleEmail'
 import { buildScheduleShareUrl } from '@/lib/shareUrls'
 import { getAgentProfile, setAgentProfile } from '@/lib/agentAuth'
 import OnboardingDialog from '@/components/schedule/OnboardingDialog'
+import OwnerSetupDialog from '@/components/schedule/OwnerSetupDialog'
+import BuiltInBanner from '@/components/schedule/BuiltInBanner'
 import TimelineImportDialog from '@/components/schedule/TimelineImportDialog'
 import { confirmNear } from '../lib/confirmNear'
 
@@ -169,7 +171,7 @@ export default function SchedulePage() {
       const profile = {
         is_super_admin: Boolean(me.is_super_admin),
         agent: me.agent || null,
-        onboarding_required: Boolean(me.agent && !me.agent.onboarding_completed),
+        onboarding_required: Boolean(me.agent && !me.agent.is_super_admin && !me.agent.onboarding_completed),
       }
       setAgentProfile(profile)
       setAgentProfileState(profile)
@@ -189,6 +191,10 @@ export default function SchedulePage() {
   }, [adminMode, agentProfile?.onboarding_required])
 
   const isSuperAdmin = Boolean(agentProfile?.is_super_admin)
+
+  // First-time setup: the owner of a new copy enters their name and email.
+  const [ownerSetupLater, setOwnerSetupLater] = useState(() => sessionStorage.getItem('owner_setup_later') === '1')
+  const ownerSetupOpen = Boolean(adminMode && isSuperAdmin && config && !config.owner_name && !ownerSetupLater)
 
   useEffect(() => {
     if (!config?.property_slug || loadError) return
@@ -514,6 +520,11 @@ export default function SchedulePage() {
     <div className="min-h-screen bg-white" id="top">
       <Toaster position="top-center" />
 
+      {!siteHeaderUrl && config?.owner_name && (
+        <div className="branded-header border-b border-zinc-200" data-testid="branded-header">
+          <BuiltInBanner name={config.owner_name} email={config.owner_email} />
+        </div>
+      )}
       {siteHeaderUrl && !headerImgFailed && (
         <div className="branded-header border-b border-zinc-200" data-testid="branded-header">
           <img
@@ -1037,6 +1048,16 @@ export default function SchedulePage() {
         onSuccess={handleAdminSuccess}
       />
 
+      <OwnerSetupDialog
+        open={ownerSetupOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            sessionStorage.setItem('owner_setup_later', '1')
+            setOwnerSetupLater(true)
+          }
+        }}
+        onSaved={() => load()}
+      />
       <OnboardingDialog
         open={onboardingOpen}
         onOpenChange={setOnboardingOpen}

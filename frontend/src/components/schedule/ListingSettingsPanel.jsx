@@ -10,6 +10,7 @@ import {
 } from '@/lib/eventPresets'
 import { firstNameOnly, normalizeListingParties, partiesForSave } from '@/lib/listingParties'
 import SiteHeaderPanel from '@/components/schedule/SiteHeaderPanel'
+import OwnerPanel from '@/components/schedule/OwnerPanel'
 import DefaultPhotoPanel from '@/components/schedule/DefaultPhotoPanel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -115,6 +116,7 @@ export default function ListingSettingsPanel({
         </p>
       </div>
 
+      {isSuperAdmin ? <OwnerPanel onSaved={onSaved} /> : null}
       {isSuperAdmin ? <SiteHeaderPanel onSaved={onSaved} /> : null}
       {isSuperAdmin ? <DefaultPhotoPanel onSaved={onSaved} /> : null}
 

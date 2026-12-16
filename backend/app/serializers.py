@@ -12,7 +12,15 @@ def _inbound_address(slug: str) -> str:
     return f"{slug}@{domain}" if domain and slug else ""
 
 
-def config_to_out(cfg: PropertyConfig, *, header_image_url: str, default_hero_image_url: str = "") -> ConfigOut:
+def config_to_out(
+    cfg: PropertyConfig,
+    *,
+    header_image_url: str,
+    default_hero_image_url: str = "",
+    agent_name: str = "Agent",
+    owner_name: str = "",
+    owner_email: str = "",
+) -> ConfigOut:
     return ConfigOut(
         property_slug=cfg.property_slug or "property",
         client_auth_required=client_auth_required(cfg),
@@ -44,7 +52,9 @@ def config_to_out(cfg: PropertyConfig, *, header_image_url: str, default_hero_im
         roll_to_business_day=bool(cfg.roll_to_business_day),
         reminders_enabled=True if cfg.reminders_enabled is None else bool(cfg.reminders_enabled),
         active=True if cfg.active is None else bool(cfg.active),
-        listing_parties=parse_listing_parties(cfg.listing_parties_json),
+        listing_parties=parse_listing_parties(cfg.listing_parties_json, agent_name),
+        owner_name=owner_name,
+        owner_email=owner_email,
         updated_at=cfg.updated_at or "",
     )
 

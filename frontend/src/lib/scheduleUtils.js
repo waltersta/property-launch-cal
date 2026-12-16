@@ -123,10 +123,10 @@ export function formatShortDate(s) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
-/** Site-wide header path/URL for display (falls back to built-in banner). */
+/** Site-wide header image URL; empty means the built-in banner (owner name and email). */
 export function effectiveHeaderImageUrl(config) {
   const url = (config?.header_image_url || '').trim()
-  return url || '/header.png'
+  return url
 }
 
 /** Request a sharper Unsplash URL when the hero/header is scaled up. */
@@ -261,7 +261,7 @@ export function categoryColor(cat) {
   return map[cat] || map.general
 }
 
-const AGENT_NAME = 'Walter'
+const AGENT_NAME = 'Agent'
 
 /** User-facing event name (calendar chips, timeline headings). */
 export function eventDisplayName(event) {

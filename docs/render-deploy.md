@@ -21,7 +21,7 @@ Lets you (or the agent) trigger a **Manual Deploy** without opening the Render d
 4. Test:
 
    ```bash
-   cd /Users/walterstauss/Projects/property-launch-cal
+   cd path/to/property-launch-cal
    ./scripts/render-deploy.sh
    ```
 
@@ -49,7 +49,7 @@ Optional: deploy a specific commit (e.g. after merging a PR):
 After `.env` exists locally, ask: **“Deploy to Render”** or **“Run manual deploy”**. The agent should run:
 
 ```bash
-cd /Users/walterstauss/Projects/property-launch-cal && ./scripts/render-deploy.sh
+cd path/to/property-launch-cal && ./scripts/render-deploy.sh
 ```
 
 Do **not** commit `.env` or paste the hook URL into the repo.

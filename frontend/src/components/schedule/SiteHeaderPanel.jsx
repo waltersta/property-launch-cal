@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import api from '@/lib/scheduleApi'
-import { BUILTIN_HEADER_PATH, HEADER_IMAGE_SPEC } from '@/lib/imageSpecs'
+import { HEADER_IMAGE_SPEC } from '@/lib/imageSpecs'
+import BuiltInBanner from '@/components/schedule/BuiltInBanner'
 import ImageSpecBlock from '@/components/schedule/ImageSpecBlock'
 import HeroPhotoButton from '@/components/schedule/HeroPhotoButton'
 import { Button } from '@/components/ui/button'
@@ -14,24 +15,26 @@ export default function SiteHeaderPanel({ onSaved }) {
   const [current, setCurrent] = useState('')
   const [urlInput, setUrlInput] = useState('')
   const [saving, setSaving] = useState(false)
-  const builtIn = !current || current === BUILTIN_HEADER_PATH
+  const [owner, setOwner] = useState({ name: '', email: '' })
+  const builtIn = !current
 
   useEffect(() => {
     api
       .getSiteBrand()
       .then((data) => {
-        const url = data.header_image_url || BUILTIN_HEADER_PATH
+        const url = data.header_image_url || ''
         setCurrent(url)
         setUrlInput(url.startsWith('http') ? url : '')
       })
       .catch(() => toast.error('Could not load the header banner'))
+    api.getOwner().then(setOwner).catch(() => {})
   }, [])
 
   const saveUrl = async (url, message) => {
     setSaving(true)
     try {
       const data = await api.updateSiteBrand({ header_image_url: url })
-      setCurrent(data.header_image_url || BUILTIN_HEADER_PATH)
+      setCurrent(data.header_image_url || '')
       toast.success(message)
       onSaved?.()
     } catch {
@@ -54,9 +57,15 @@ export default function SiteHeaderPanel({ onSaved }) {
         The strip above the photo on every listing. Upload your own from your computer.
       </p>
       <div className="border border-zinc-200 bg-zinc-50 p-2">
-        {current && <img src={current} alt="Current header banner" className="max-h-16 w-auto max-w-full" />}
+        {current ? (
+          <img src={current} alt="Current header banner" className="max-h-16 w-auto max-w-full" />
+        ) : owner.name ? (
+          <BuiltInBanner name={owner.name} email={owner.email} className="bg-white" />
+        ) : (
+          <p className="p-2 text-xs text-zinc-500 font-body">Add your name in Your details to show it here.</p>
+        )}
       </div>
-      <p className="text-xs text-zinc-500 font-body">{builtIn ? 'Shows the built-in banner.' : 'Shows your banner.'}</p>
+      <p className="text-xs text-zinc-500 font-body">{builtIn ? 'Shows the built-in banner: your name and email.' : 'Shows your banner.'}</p>
       <div className="flex flex-wrap items-center gap-3">
         <HeroPhotoButton
           hasPhoto={!builtIn}

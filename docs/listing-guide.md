@@ -1,6 +1,6 @@
 # Listing guide
 
-## 1) Edit data for this listing (Rainbow Drive)
+## 1) Edit data for this listing
 
 1. Open your site (not the `?view=share` link):  
    https://property-launch-cal.onrender.com/?property=rainbow-drive

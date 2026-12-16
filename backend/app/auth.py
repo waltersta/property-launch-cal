@@ -36,7 +36,12 @@ def ensure_passcode_hash(db: Session) -> None:
         return
     if cfg.admin_passcode_hash:
         return
-    default = os.getenv("ADMIN_PASSCODE", "rainbow")
+    default = os.getenv("ADMIN_PASSCODE", "").strip()
+    if not default:
+        if os.getenv("RENDER"):
+            # A new copy on a server: never fall back to the passcode that is written in the code.
+            raise RuntimeError("Set ADMIN_PASSCODE in the server's environment before the first start.")
+        default = "rainbow"  # local development only
     cfg.admin_passcode_hash = hash_passcode(default)
     db.commit()
 

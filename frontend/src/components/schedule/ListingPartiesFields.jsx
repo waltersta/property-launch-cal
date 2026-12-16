@@ -92,7 +92,7 @@ export default function ListingPartiesFields({
           nameLabel="Agent first name"
           nameId="party-agent-name"
           nameValue={agent.name}
-          namePlaceholder="e.g. Walter"
+          namePlaceholder="e.g. Alex"
           onNameChange={(e) => onAgentChange({ ...agent, name: e.target.value })}
           emailLabel="Agent email"
           emailId="party-agent-email"

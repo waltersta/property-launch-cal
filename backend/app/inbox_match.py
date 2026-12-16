@@ -114,7 +114,7 @@ def save_rules(db: Session, data: dict) -> None:
 
 
 def seed_rules(db: Session) -> None:
-    """Rules Walter gave by hand (Dec 2026). Added once."""
+    """Built-in starting rules. Added once."""
     if get_setting(db, RULES_KEY) is not None:
         return
     save_rules(db, {"rules": [

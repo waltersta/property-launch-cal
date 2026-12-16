@@ -78,7 +78,7 @@ export default function NoteDialog({ open, onOpenChange, initial, statuses, onSu
               value={form.responsible_party}
               onChange={(e) => update('responsible_party', e.target.value)}
               className="mt-1 rounded-none"
-              placeholder="e.g. Walter Stauss, Client, Stager"
+              placeholder="e.g. Alex Kim, Client, Stager"
             />
           </div>
           <div>

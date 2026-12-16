@@ -22,6 +22,7 @@ from ..site_brand import (
     set_site_header_url,
 )
 from ..serializers import config_to_out
+from ..owner import agent_name_for, owner_email, owner_name, set_owner, setup_needed
 
 from ..activity import actor_name, log_activity
 
@@ -29,7 +30,14 @@ router = APIRouter(prefix="/config", tags=["config"])
 
 
 def _out(db: Session, cfg: PropertyConfig) -> ConfigOut:
-    return config_to_out(cfg, header_image_url=get_site_header_url(db), default_hero_image_url=get_default_photo_url(db))
+    return config_to_out(
+        cfg,
+        header_image_url=get_site_header_url(db),
+        default_hero_image_url=get_default_photo_url(db),
+        agent_name=agent_name_for(db, cfg),
+        owner_name=owner_name(db),
+        owner_email=owner_email(db),
+    )
 
 
 def _default_config_out() -> ConfigOut:
@@ -53,7 +61,7 @@ def _default_config_out() -> ConfigOut:
         calendar_month_start=4,
         calendar_month_end=5,
         listing_parties={
-            "agent": {"name": "Walter", "email": "", "color": "#e0e7ff"},
+            "agent": {"name": "Agent", "email": "", "color": "#e0e7ff"},
             "clients": [{"name": "Client", "email": "", "color": "#fef3c7"}],
         },
     )
@@ -261,3 +269,40 @@ async def upload_header_image(file: UploadFile = File(...), db: Session = Depend
     log_activity(db, None, actor_name(db, ctx), "settings", f"Changed the header banner ({file.filename})")
     db.commit()
     return HeaderOut(header_image_url=get_site_header_url(db))
+
+
+class OwnerOut(BaseModel):
+    name: str
+    email: str
+    setup_needed: bool
+
+
+class OwnerIn(BaseModel):
+    name: str
+    email: str = ""
+
+
+def _owner_out(db: Session) -> OwnerOut:
+    return OwnerOut(name=owner_name(db), email=owner_email(db), setup_needed=setup_needed(db))
+
+
+@router.get("/owner", response_model=OwnerOut)
+def get_owner_details(db: Session = Depends(get_db)):
+    """The owner's name and email, shown in the built-in banner."""
+    return _owner_out(db)
+
+
+@router.put("/owner", response_model=OwnerOut)
+def update_owner_details(body: OwnerIn, db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    """First-time setup, and later changes: the owner's name and email."""
+    assert_super_admin(ctx)
+    name = (body.name or "").strip()
+    email = (body.email or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Name is required")
+    if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(status_code=400, detail="Email is not valid")
+    set_owner(db, name, email)
+    log_activity(db, None, actor_name(db, ctx), "settings", "Changed the owner name and email")
+    db.commit()
+    return _owner_out(db)

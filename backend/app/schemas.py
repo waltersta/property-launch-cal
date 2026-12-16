@@ -60,6 +60,8 @@ class ConfigOut(BaseModel):
     active: bool = True
     inbound_address: str = ""
     listing_parties: ListingParties = Field(default_factory=ListingParties)
+    owner_name: str = ""
+    owner_email: str = ""
     updated_at: str = ""
 
 

@@ -1,14 +1,14 @@
 {
   "config": {
-    "property_slug": "rainbow-drive",
-    "property_name": "Rainbow Drive",
+    "property_slug": "sample-listing",
+    "property_name": "Sample Listing",
     "tagline": "New Listing",
     "launch_date_label": "June 1, 2026",
-    "hero_image_url": "https://images.unsplash.com/photo-1613490493576-7fde63acd811?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBsdXh1cnklMjBob21lJTIwZXh0ZXJpb3IlMjBhcmNoaXRlY3R1cmV8ZW58MHx8fHwxNzc5NTA1NzczfDA&ixlib=rb-4.1.0&q=85",
-    "header_image_url": "/header.png",
+    "hero_image_url": "",
+    "header_image_url": "",
     "timezone": "America/Los_Angeles",
     "notifications_enabled": true,
-    "notify_email": "walter@831.net",
+    "notify_email": "",
     "calendar_year": 2026,
     "calendar_month_start": 4,
     "calendar_month_end": 5
@@ -17,18 +17,21 @@
     {
       "order": 1,
       "title": "Key Handover",
-      "description": "Walter meets Matt at the property to hand over the keys. Matt to confirm preferred date.",
+      "description": "Meet the client at the property to hand over the keys. The client picks a date.",
       "category": "keys",
       "status": "awaiting_pick",
       "date": null,
       "end_date": null,
       "time": null,
       "end_time": null,
-      "date_options": ["2026-05-24", "2026-05-25"],
+      "date_options": [
+        "2026-05-24",
+        "2026-05-25"
+      ],
       "pick_owner": "Client",
-      "assigned_to": "Walter Stauss",
-      "assigned_phone": "831.246.4663",
-      "assigned_email": "walter@831.net"
+      "assigned_to": "",
+      "assigned_phone": "",
+      "assigned_email": ""
     },
     {
       "order": 2,
@@ -42,9 +45,9 @@
       "end_time": null,
       "date_options": [],
       "pick_owner": null,
-      "assigned_to": "David Aronovici",
-      "assigned_phone": "831.249.3707",
-      "assigned_email": "4seasonsinspections@gmail.com"
+      "assigned_to": "",
+      "assigned_phone": "",
+      "assigned_email": ""
     },
     {
       "order": 3,
@@ -58,9 +61,9 @@
       "end_time": null,
       "date_options": [],
       "pick_owner": null,
-      "assigned_to": "Laurel Beck",
-      "assigned_phone": "831.234.8833",
-      "assigned_email": "laurelcbeck@gmail.com"
+      "assigned_to": "",
+      "assigned_phone": "",
+      "assigned_email": ""
     },
     {
       "order": 4,
@@ -74,9 +77,9 @@
       "end_time": null,
       "date_options": [],
       "pick_owner": null,
-      "assigned_to": "Photographer",
-      "assigned_phone": null,
-      "assigned_email": null
+      "assigned_to": "",
+      "assigned_phone": "",
+      "assigned_email": ""
     },
     {
       "order": 5,
@@ -90,16 +93,16 @@
       "end_time": null,
       "date_options": [],
       "pick_owner": null,
-      "assigned_to": "Marketing",
-      "assigned_phone": null,
-      "assigned_email": null
+      "assigned_to": "",
+      "assigned_phone": "",
+      "assigned_email": ""
     }
   ],
   "notes": [
     {
       "order": 1,
       "recorded_at": "2026-05-20T10:00:00+00:00",
-      "responsible_party": "Walter Stauss",
+      "responsible_party": "Agent",
       "status": "Open",
       "description": "Confirm key handover date options with client."
     },

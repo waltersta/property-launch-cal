@@ -30,7 +30,7 @@ class SiteBrand(Base):
     __tablename__ = "site_brand"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
-    header_image_url: Mapped[str] = mapped_column(Text, default="/header.png")
+    header_image_url: Mapped[str] = mapped_column(Text, default="")
     default_photo_url: Mapped[str] = mapped_column(Text, default="")  # listing photo when a listing has none
     updated_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
 
