@@ -4,7 +4,33 @@ Each owner runs a separate copy of the app: their own server, database and email
 
 ## 1. Get the code
 
-Make your own copy of this repository on GitHub. Ask the current owner for access, then fork it or copy it to a new private repository.
+Get the code as a fresh repository with the current files only. Do not fork this repository, and do not give access to it. Its git history has files from earlier versions, and some of them have the current owner's personal details.
+
+The current owner does these steps:
+
+1. On GitHub, make a new, empty, private repository. Do not add a README or a license.
+2. On a computer with git, make a copy of the current files with no history, and push it to the new repository:
+
+```bash
+git clone --depth 1 https://github.com/<current-owner>/property-launch-cal.git new-copy
+```
+
+```bash
+cd new-copy && rm -rf .git
+```
+
+```bash
+git init -b main && git add -A && git commit -m "First version"
+```
+
+```bash
+git remote add origin https://github.com/<new-owner>/<new-repository>.git && git push -u origin main
+```
+
+3. Give the new owner the new repository. On GitHub, transfer it to them (**Settings**, **Transfer ownership**), or add them as a collaborator.
+4. Delete the `new-copy` folder from the computer.
+
+To make sure that the history is not there, open the new repository on GitHub. It must show one commit only.
 
 ## 2. Make the server on Render
 
