@@ -24,7 +24,7 @@ git init -b main && git add -A && git commit -m "First version"
 ```
 
 ```bash
-git remote add origin https://github.com/<new-owner>/<new-repository>.git && git push -u origin main
+git remote add origin https://github.com/<current-owner>/<new-repository>.git && git push -u origin main
 ```
 
 3. Give the new owner the new repository. On GitHub, transfer it to them (**Settings**, **Transfer ownership**), or add them as a collaborator.
