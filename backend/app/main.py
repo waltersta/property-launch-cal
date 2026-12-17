@@ -41,7 +41,7 @@ async def lifespan(_app: FastAPI):
     try:
         init_db(db)
         _inbox_startup(db)
-        intake.stop_unfinished(db)
+        intake.startup(db)
     finally:
         db.close()
     import asyncio

@@ -45,7 +45,7 @@ To make sure that the history is not there, open the new repository on GitHub. I
 | `INBOUND_DOMAIN` | For email-in | The domain that receives listing email, for example `docs.example.com`. Each listing gets `<listing>@INBOUND_DOMAIN`. |
 | `RESEND_API_KEY` | For email-in | Resend API key. The app uses it to get attachments. |
 | `RESEND_WEBHOOK_SECRET` | For email-in | The signing secret (`whsec_…`) from the Resend webhook. |
-| `INBOUND_ALLOWED_SENDERS` | Optional | Only accept email from these addresses or `@domains`, separated by commas. |
+| `INBOUND_ALLOWED_SENDERS` | Optional | Only accept email from these addresses or `@domains`, separated by commas. All other email to the listing addresses is dropped. Leave it empty to accept all. |
 | `ANTHROPIC_API_KEY` | Optional | Reads dates from an uploaded contract. |
 | `REMINDER_HOUR`, `BACKUP_HOUR`, `BACKUP_KEEP` | Optional | When daily reminders and backups run, and how many backups to keep. |
 
@@ -56,7 +56,7 @@ To make sure that the history is not there, open the new repository on GitHub. I
 1. In Resend, add your receiving domain (the `INBOUND_DOMAIN` value) and add the DNS records that Resend shows.
 2. In Resend, add a webhook for the `email.received` event. The address is `https://<your site>/api/inbound/resend`.
 3. Copy the webhook signing secret into `RESEND_WEBHOOK_SECRET`.
-4. To start a transaction by email, forward a listing agreement or a purchase agreement (PDF) to `new@<INBOUND_DOMAIN>`. Claude reads it (this needs `ANTHROPIC_API_KEY`), and the draft waits on the Dashboard until you check it and press Create. Only email from an agent’s own address, or from `INBOUND_ALLOWED_SENDERS`, is read at once. Other senders wait until you press **Read it**.
+4. To start a transaction by email, forward a listing agreement or a purchase agreement (PDF) to `new@<INBOUND_DOMAIN>`. Claude reads it (this needs `ANTHROPIC_API_KEY`), and the draft waits on the Dashboard until you check it and press Create. Only email from an agent’s own address, or from an address on the **Allowed senders** list on the Dashboard, is read at once. Other senders wait until you press **Read this one** or **Always read from this sender**.
 
 ## 4. First start
 

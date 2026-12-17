@@ -550,7 +550,7 @@ export default function DashboardPage() {
       <section className="max-w-7xl mx-auto px-6 sm:px-10 pb-10">
         <p className="section-subhead text-zinc-400 mb-2">Email in</p>
         <h2 className="font-display text-2xl font-light mb-4">New transactions by email</h2>
-        <IntakePanel listings={listings} onCreated={(res) => open(res.property_slug)} />
+        <IntakePanel listings={listings} isSuperAdmin={isSuperAdmin} onCreated={(res) => open(res.property_slug)} />
       </section>
 
       <section className="max-w-7xl mx-auto px-6 sm:px-10 pb-10">

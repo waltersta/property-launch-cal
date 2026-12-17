@@ -15,7 +15,8 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ..activity import actor_name, log_activity
-from ..auth import assert_property_admin, property_query_for_admin, require_admin
+from ..app_settings import get_setting, set_setting
+from ..auth import assert_property_admin, assert_super_admin, property_query_for_admin, require_admin
 from ..contract_parse import ContractParseError, parse_deal_pdf
 from ..database import SessionLocal, get_db
 from ..documents import upload_dir
@@ -55,15 +56,43 @@ def _email_of(sender: str) -> str:
     return s[s.find("<") + 1 : s.find(">")] if "<" in s and ">" in s else s
 
 
+SENDERS_KEY = "intake_senders"  # addresses (or @domains) whose agreements are read at once
+
+
+def _clean_sender(s: str) -> str:
+    s = _email_of(s)
+    return s if re.fullmatch(r"(@|[^@\s]+@)[^@\s]+\.[^@\s]+", s) else ""
+
+
+def get_senders(db: Session) -> list[str]:
+    return list(get_setting(db, SENDERS_KEY) or [])
+
+
+def save_senders(db: Session, senders: list[str]) -> list[str]:
+    out = []
+    for s in senders:
+        c = _clean_sender(s)
+        if c and c not in out:
+            out.append(c)
+    set_setting(db, SENDERS_KEY, out)
+    return out
+
+
+def seed_senders(db: Session) -> None:
+    """First start: begin the list with INBOUND_ALLOWED_SENDERS, if that is set."""
+    if get_setting(db, SENDERS_KEY) is None:
+        save_senders(db, os.getenv("INBOUND_ALLOWED_SENDERS", "").split(","))
+        db.commit()
+
+
 def known_sender(db: Session, sender: str) -> bool:
-    """An agent's own email, or an address in INBOUND_ALLOWED_SENDERS. Others are held until an agent says read it."""
+    """An agent's own email, or an address on the allowed senders list. Others are held until an agent says read it."""
     email = _email_of(sender)
     if not email:
         return False
     if db.query(Agent).filter(Agent.email.ilike(email)).first():
         return True
-    allowed = [a.strip().lower() for a in os.getenv("INBOUND_ALLOWED_SENDERS", "").split(",") if a.strip()]
-    return any(email == a or (a.startswith("@") and email.endswith(a)) for a in allowed)
+    return any(email == a or (a.startswith("@") and email.endswith(a)) for a in get_senders(db))
 
 
 def is_pdf(item: InboxItem) -> bool:
@@ -111,6 +140,11 @@ def read_intake(intake_id: str) -> None:
         db.commit()
     finally:
         db.close()
+
+
+def startup(db: Session) -> None:
+    seed_senders(db)
+    stop_unfinished(db)
 
 
 def stop_unfinished(db: Session) -> None:
@@ -188,6 +222,42 @@ def list_intakes(db: Session = Depends(get_db), ctx=Depends(require_admin)):
         if item and _visible(db, ctx, intake, item):
             out.append(_out(db, ctx, intake, item))
     return {"address": intake_address(), "items": out}
+
+
+class SendersIn(BaseModel):
+    senders: list[str]
+
+
+@router.get("/senders")
+def list_senders(db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    assert_super_admin(ctx)
+    return {"senders": get_senders(db)}
+
+
+@router.put("/senders")
+def update_senders(body: SendersIn, db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    assert_super_admin(ctx)
+    bad = [s for s in body.senders if s.strip() and not _clean_sender(s)]
+    if bad:
+        raise HTTPException(status_code=400, detail=f"Not an email address or @domain: {bad[0]}")
+    out = save_senders(db, body.senders)
+    log_activity(db, None, actor_name(db, ctx), "settings", f"Changed the allowed senders ({len(out)})")
+    db.commit()
+    return {"senders": out}
+
+
+@router.post("/{intake_id}/trust")
+def trust_sender(intake_id: str, background: BackgroundTasks, db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    """Add the sender to the allowed senders, then read this one."""
+    assert_super_admin(ctx)
+    intake, item = _get(db, ctx, intake_id)
+    email = _clean_sender(item.from_address)
+    if not email:
+        raise HTTPException(status_code=400, detail="This email has no sender address")
+    save_senders(db, get_senders(db) + [email])
+    log_activity(db, None, actor_name(db, ctx), "settings", f"Added {email} to the allowed senders")
+    db.commit()
+    return read_again(intake_id, background, db, ctx)
 
 
 @router.get("/{intake_id}/file")

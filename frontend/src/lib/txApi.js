@@ -92,6 +92,9 @@ const tx = {
   // new transactions by email
   listIntakes: () => axios.get(`${API}/intakes`, { headers: adminHeaders() }).then(data),
   openIntakeFile: (id) => openBlob(`${API}/intakes/${id}/file`, {}),
+  listIntakeSenders: () => axios.get(`${API}/intakes/senders`, { headers: adminHeaders() }).then(data),
+  saveIntakeSenders: (senders) => axios.put(`${API}/intakes/senders`, { senders }, { headers: adminHeaders() }).then(data),
+  trustIntakeSender: (id) => axios.post(`${API}/intakes/${id}/trust`, {}, { headers: adminHeaders() }).then(data),
   readIntake: (id) => axios.post(`${API}/intakes/${id}/read`, {}, { headers: adminHeaders() }).then(data),
   dismissIntake: (id) => axios.post(`${API}/intakes/${id}/dismiss`, {}, { headers: adminHeaders() }).then(data),
   createFromIntake: (id, body) => axios.post(`${API}/intakes/${id}/create`, body, { headers: adminHeaders() }).then(data),

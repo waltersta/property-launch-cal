@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import tx, { errorText } from '@/lib/txApi'
 import { Button } from '@/components/ui/button'
 import IntakeReviewDialog from '@/components/tx/IntakeReviewDialog'
+import AllowedSenders from '@/components/tx/AllowedSenders'
 import { confirmNear } from '@/lib/confirmNear'
 
 const TYPE = { listing_agreement: 'Listing agreement', purchase_agreement: 'Purchase agreement', other: 'Not an agreement' }
@@ -14,8 +15,9 @@ function when(iso) {
 }
 
 // Dashboard: listing agreements and purchase agreements emailed to new@, waiting for review.
-export default function IntakePanel({ listings, onCreated }) {
+export default function IntakePanel({ listings, onCreated, isSuperAdmin = false }) {
   const [data, setData] = useState(null)
+  const [sendersKey, setSendersKey] = useState(0)
   const [reviewing, setReviewing] = useState(null)
 
   const load = useCallback(() => tx.listIntakes().then(setData).catch(() => setData({ address: '', items: [] })), [])
@@ -83,10 +85,16 @@ export default function IntakePanel({ listings, onCreated }) {
                 {i.status === 'ready' && (
                   <Button size="sm" className="rounded-none h-8 text-xs" onClick={() => setReviewing(i)}>Review</Button>
                 )}
+                {i.status === 'held' && isSuperAdmin && (
+                  <Button size="sm" className="rounded-none h-8 text-xs"
+                    onClick={() => act(() => tx.trustIntakeSender(i.id), 'Sender added to the allowed senders').then(() => setSendersKey((k) => k + 1))}>
+                    Always read from this sender
+                  </Button>
+                )}
                 {(i.status === 'held' || i.status === 'failed') && (
                   <Button size="sm" variant="outline" className="rounded-none h-8 text-xs" onClick={() => act(() => tx.readIntake(i.id))}>
                     <RefreshCw className="h-3.5 w-3.5 mr-1" />
-                    {i.status === 'held' ? 'Read it' : 'Read again'}
+                    {i.status === 'held' ? 'Read this one' : 'Read again'}
                   </Button>
                 )}
                 <Button size="sm" variant="ghost" className="h-8 px-2 text-zinc-500" aria-label="Remove"
@@ -101,6 +109,7 @@ export default function IntakePanel({ listings, onCreated }) {
           ))}
         </ul>
       )}
+      {isSuperAdmin && data.address && <AllowedSenders refreshKey={sendersKey} />}
       <IntakeReviewDialog
         open={Boolean(reviewing)}
         onOpenChange={(o) => !o && setReviewing(null)}
