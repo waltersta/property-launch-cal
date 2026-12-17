@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .database import SessionLocal
 from .frontend_serve import register_frontend
-from .routes import activity, admin, agents, config, contacts, contracts, deadlines, inbox, transaction, documents, events, notes, notifications, properties, share
+from .routes import activity, admin, agents, config, contacts, contracts, deadlines, inbox, intake, transaction, documents, events, notes, notifications, properties, share
 from .seed import init_db
 
 
@@ -41,6 +41,7 @@ async def lifespan(_app: FastAPI):
     try:
         init_db(db)
         _inbox_startup(db)
+        intake.stop_unfinished(db)
     finally:
         db.close()
     import asyncio
@@ -74,6 +75,7 @@ app.include_router(contacts.router, prefix="/api")
 app.include_router(deadlines.router, prefix="/api")
 app.include_router(transaction.router, prefix="/api")
 app.include_router(inbox.router, prefix="/api")
+app.include_router(intake.router, prefix="/api")
 app.include_router(contracts.router, prefix="/api")
 app.include_router(properties.router, prefix="/api")
 app.include_router(agents.router, prefix="/api")

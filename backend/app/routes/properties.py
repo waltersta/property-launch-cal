@@ -64,6 +64,18 @@ def create_property(
     db: Session = Depends(get_db),
     ctx=Depends(require_admin),
 ):
+    cfg = make_property(db, ctx, body)
+    db.commit()
+    db.refresh(cfg)
+    ensure_passcode_hash(db)
+    return PropertySummary(id=cfg.id, property_slug=cfg.property_slug, property_name=cfg.property_name)
+
+
+def make_property(db: Session, ctx, body: PropertyCreate, deal_type: str = "listing") -> PropertyConfig:
+    """Add a transaction with its starter documents. Does not commit."""
+    from ..models import Agent
+    from ..owner import owner_email
+
     base_slug = slugify_property(body.property_slug or body.property_name)
     if not SLUG_RE.match(base_slug):
         raise HTTPException(status_code=400, detail="Invalid property slug")
@@ -87,12 +99,13 @@ def create_property(
         header_image_url="",
         timezone="America/Los_Angeles",
         notifications_enabled=True,
-        notify_email=first.notify_email if first else "",
+        notify_email=(getattr(db.get(Agent, agent_id), "email", "") or owner_email(db) or "").strip(),
         calendar_year=today.year,
         calendar_month_start=today.month - 1,
         calendar_end_year=today.year + (1 if today.month == 12 else 0),
         calendar_month_end=today.month % 12,
         calendar_auto=True,
+        deal_type=deal_type if deal_type in ("listing", "purchase") else "listing",
         admin_passcode_hash=admin_hash,
     )
     set_client_passcode(cfg, body.client_passcode)
@@ -107,7 +120,4 @@ def create_property(
     db.add(cfg)
     db.flush()
     add_starter_documents(db, cfg.id)
-    db.commit()
-    db.refresh(cfg)
-    ensure_passcode_hash(db)
-    return PropertySummary(id=cfg.id, property_slug=cfg.property_slug, property_name=cfg.property_name)
+    return cfg

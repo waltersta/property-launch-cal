@@ -6,7 +6,17 @@ import { Input } from '@/components/ui/input'
 
 const cell = 'rounded-none h-8 text-sm'
 
-export default function ContractReviewDialog({ open, onOpenChange, extract, onApply }) {
+export default function ContractReviewDialog({
+  open,
+  onOpenChange,
+  extract,
+  onApply,
+  title = 'Check the contract dates',
+  intro = null,
+  applyLabel = 'Apply ticked lines',
+  showContractFields = true,
+  children = null,
+}) {
   const [top, setTop] = useState({})
   const [deadlines, setDeadlines] = useState([])
   const [parties, setParties] = useState([])
@@ -43,9 +53,9 @@ export default function ContractReviewDialog({ open, onOpenChange, extract, onAp
     setSaving(true)
     try {
       await onApply({
-        acceptance_date: top.use_acceptance ? top.acceptance_date || null : null,
-        purchase_price: top.use_price ? top.purchase_price || null : null,
-        initial_deposit: top.use_deposit ? top.initial_deposit || null : null,
+        acceptance_date: showContractFields && top.use_acceptance ? top.acceptance_date || null : null,
+        purchase_price: showContractFields && top.use_price ? top.purchase_price || null : null,
+        initial_deposit: showContractFields && top.use_deposit ? top.initial_deposit || null : null,
         deadlines: deadlines
           .filter((d) => d.use && d.name.trim())
           .map((d) => ({
@@ -69,13 +79,15 @@ export default function ContractReviewDialog({ open, onOpenChange, extract, onAp
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="rounded-none border-zinc-300 sm:max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="font-display text-xl font-light">Check the contract dates</DialogTitle>
+          <DialogTitle className="font-display text-xl font-light">{title}</DialogTitle>
         </DialogHeader>
-        <p className="text-sm font-body text-zinc-600">
-          Claude read {extract.form_name || 'the contract'}
-          {extract.property_address ? ` for ${extract.property_address}` : ''}. Check every line against the contract.
-          Only ticked lines are saved.
-        </p>
+        {intro || (
+          <p className="text-sm font-body text-zinc-600">
+            Claude read {extract.form_name || 'the contract'}
+            {extract.property_address ? ` for ${extract.property_address}` : ''}. Check every line against the contract.
+            Only ticked lines are saved.
+          </p>
+        )}
 
         {warnings.length > 0 && (
           <div className="border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-body text-amber-900 space-y-1">
@@ -88,6 +100,9 @@ export default function ContractReviewDialog({ open, onOpenChange, extract, onAp
           </div>
         )}
 
+        {children}
+
+        {showContractFields && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm font-body">
           <label className="space-y-1">
             <span className="flex items-center gap-2">
@@ -112,6 +127,7 @@ export default function ContractReviewDialog({ open, onOpenChange, extract, onAp
             <Input className={cell} value={top.initial_deposit || ''} onChange={(e) => setTop({ ...top, initial_deposit: e.target.value })} />
           </label>
         </div>
+        )}
 
         <div>
           <p className="overline text-zinc-500 mb-2">Deadlines</p>
@@ -189,7 +205,7 @@ export default function ContractReviewDialog({ open, onOpenChange, extract, onAp
             Cancel
           </Button>
           <Button type="button" className="rounded-none" disabled={saving} onClick={apply}>
-            {saving ? 'Saving…' : 'Apply ticked lines'}
+            {saving ? 'Saving…' : applyLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

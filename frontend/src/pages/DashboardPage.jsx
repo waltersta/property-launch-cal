@@ -6,6 +6,7 @@ import { ADMIN_KEY } from '@/lib/scheduleApi'
 import { getAgentProfile } from '@/lib/agentAuth'
 import tx, { CONTACT_ROLES, contactLabel, errorText, shortDate } from '@/lib/txApi'
 import InboxPanel from '@/components/tx/InboxPanel'
+import IntakePanel from '@/components/tx/IntakePanel'
 import AllListingsCalendar from '@/components/tx/AllListingsCalendar'
 import { Button } from '@/components/ui/button'
 import SortHeader from '@/components/ui/SortHeader'
@@ -545,6 +546,12 @@ export default function DashboardPage() {
           Refresh
         </Button>
       </div>
+
+      <section className="max-w-7xl mx-auto px-6 sm:px-10 pb-10">
+        <p className="section-subhead text-zinc-400 mb-2">Email in</p>
+        <h2 className="font-display text-2xl font-light mb-4">New transactions by email</h2>
+        <IntakePanel listings={listings} onCreated={(res) => open(res.property_slug)} />
+      </section>
 
       <section className="max-w-7xl mx-auto px-6 sm:px-10 pb-10">
         <p className="section-subhead text-zinc-400 mb-2">Calendar</p>

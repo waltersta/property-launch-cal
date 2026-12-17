@@ -56,6 +56,7 @@ To make sure that the history is not there, open the new repository on GitHub. I
 1. In Resend, add your receiving domain (the `INBOUND_DOMAIN` value) and add the DNS records that Resend shows.
 2. In Resend, add a webhook for the `email.received` event. The address is `https://<your site>/api/inbound/resend`.
 3. Copy the webhook signing secret into `RESEND_WEBHOOK_SECRET`.
+4. To start a transaction by email, forward a listing agreement or a purchase agreement (PDF) to `new@<INBOUND_DOMAIN>`. Claude reads it (this needs `ANTHROPIC_API_KEY`), and the draft waits on the Dashboard until you check it and press Create. Only email from an agent’s own address, or from `INBOUND_ALLOWED_SENDERS`, is read at once. Other senders wait until you press **Read it**.
 
 ## 4. First start
 

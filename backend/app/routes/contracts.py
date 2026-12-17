@@ -96,7 +96,15 @@ class ApplyIn(BaseModel):
 def apply_contract(body: ApplyIn, property: str | None = Query(None), db: Session = Depends(get_db), ctx=Depends(require_admin)):
     cfg = resolve_property(db, property)
     assert_property_admin(cfg, ctx)
-    actor = actor_name(db, ctx)
+    done = apply_to_property(db, cfg, body, ctx)
+    log_activity(db, cfg.id, actor_name(db, ctx), "contract", "Applied contract: " + (", ".join(done) or "nothing selected"))
+    cfg.updated_at = utcnow().isoformat()
+    db.commit()
+    return {"ok": True, "applied": done}
+
+
+def apply_to_property(db: Session, cfg, body: ApplyIn, ctx) -> list[str]:
+    """Save the ticked contract lines on a listing. Does not commit. Returns what was saved."""
     done = []
     if body.acceptance_date:
         cfg.acceptance_date = body.acceptance_date
@@ -160,7 +168,4 @@ def apply_contract(body: ApplyIn, property: str | None = Query(None), db: Sessio
         done.append(f"{n_deadlines} deadlines")
     if n_parties:
         done.append(f"{n_parties} contacts")
-    log_activity(db, cfg.id, actor, "contract", "Applied contract: " + (", ".join(done) or "nothing selected"))
-    cfg.updated_at = utcnow().isoformat()
-    db.commit()
-    return {"ok": True, "applied": done}
+    return done

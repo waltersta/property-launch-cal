@@ -338,3 +338,20 @@ class InboxItem(Base):
     filed_document_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     auto_filed: Mapped[bool] = mapped_column(Boolean, default=False)  # filed by the matcher, not yet checked
     undo_json: Mapped[str] = mapped_column(Text, default="")  # document state before filing
+
+
+class DealIntake(Base):
+    """A listing agreement or purchase agreement emailed in to start a transaction."""
+
+    __tablename__ = "deal_intakes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    inbox_item_id: Mapped[str] = mapped_column(String(36), index=True)
+    # held (unknown sender, not read yet), reading, ready, failed, created, dismissed
+    status: Mapped[str] = mapped_column(String(16), default="reading", index=True)
+    document_type: Mapped[str] = mapped_column(String(32), default="")
+    extract_json: Mapped[str] = mapped_column(Text, default="")
+    error: Mapped[str] = mapped_column(Text, default="")
+    property_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # the transaction it went to
+    created_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
+    updated_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())

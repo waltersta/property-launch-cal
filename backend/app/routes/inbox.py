@@ -170,6 +170,12 @@ def process_received(data: dict) -> None:
                              file_stored_as=stored, file_size=size, file_type=(att.get("content_type") or "")[:128])
             db.add(item)
             new_items.append(item)
+        to_new = cfg is None and _is_intake(recipients)
+        if to_new:
+            db.flush()
+            from .intake import add_intakes
+
+            intakes = add_intakes(db, new_items, sender)
         if cfg:
             n = max(1, len(attachments))
             log_activity(db, cfg.id, sender or "Email", "inbox", f"Email received: “{subject}” ({n} item{'s' if n != 1 else ''})")
@@ -177,8 +183,20 @@ def process_received(data: dict) -> None:
             for item in new_items:
                 auto_file(db, item, cfg)
         db.commit()
+        if to_new:
+            from .intake import read_intake
+
+            for intake in intakes:
+                if intake.status == "reading":
+                    read_intake(intake.id)
     finally:
         db.close()
+
+
+def _is_intake(recipients: list[str]) -> bool:
+    from .intake import is_intake_address
+
+    return is_intake_address(recipients)
 
 
 @router.post("/inbound/resend")
@@ -341,9 +359,12 @@ def list_inbox(property: str | None = Query(None), db: Session = Depends(get_db)
 @router.get("/inbox/unmatched")
 def list_unmatched(db: Session = Depends(get_db), ctx=Depends(require_admin)):
     assert_super_admin(ctx)
+    from ..models import DealIntake
+
+    intake_items = {i for (i,) in db.query(DealIntake.inbox_item_id)}  # shown in New transactions by email
     rows = (db.query(InboxItem).filter(InboxItem.property_id.is_(None), InboxItem.filed.is_(False))
             .order_by(InboxItem.received_at.desc()).all())
-    return [item_out(i) for i in rows]
+    return [item_out(i) for i in rows if i.id not in intake_items]
 
 
 @router.get("/inbox/{item_id}/file")

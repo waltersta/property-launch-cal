@@ -89,6 +89,13 @@ const tx = {
   saveStarterList: (dealType, items) =>
     axios.put(`${API}/documents/starter-lists/${dealType}`, items, { headers: adminHeaders() }).then(data),
 
+  // new transactions by email
+  listIntakes: () => axios.get(`${API}/intakes`, { headers: adminHeaders() }).then(data),
+  openIntakeFile: (id) => openBlob(`${API}/intakes/${id}/file`, {}),
+  readIntake: (id) => axios.post(`${API}/intakes/${id}/read`, {}, { headers: adminHeaders() }).then(data),
+  dismissIntake: (id) => axios.post(`${API}/intakes/${id}/dismiss`, {}, { headers: adminHeaders() }).then(data),
+  createFromIntake: (id, body) => axios.post(`${API}/intakes/${id}/create`, body, { headers: adminHeaders() }).then(data),
+
   // inbox
   listInbox: (slug) => axios.get(`${API}/inbox`, { params: p(slug), headers: adminHeaders() }).then(data),
   listUnmatched: () => axios.get(`${API}/inbox/unmatched`, { headers: adminHeaders() }).then(data),
