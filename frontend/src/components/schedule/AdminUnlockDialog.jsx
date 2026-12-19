@@ -13,6 +13,13 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
+// A pasted invite link (…/welcome?token=X) signs an agent in. Home screen
+// copies of the app may not share Safari's storage, so agents need a way in.
+function inviteTokenFrom(text) {
+  const m = /[?&]token=([A-Za-z0-9_-]+)/.exec(text)
+  return m ? m[1] : ''
+}
+
 export default function AdminUnlockDialog({ open, onOpenChange, onSuccess }) {
   const [token, setToken] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -28,6 +35,11 @@ export default function AdminUnlockDialog({ open, onOpenChange, onSuccess }) {
   const submit = async (e) => {
     e.preventDefault()
     if (!token.trim()) return
+    const invite = inviteTokenFrom(token.trim())
+    if (invite) {
+      window.location.assign(`/welcome?token=${encodeURIComponent(invite)}`)
+      return
+    }
     setSubmitting(true)
     setErr('')
     try {
@@ -53,12 +65,12 @@ export default function AdminUnlockDialog({ open, onOpenChange, onSuccess }) {
             Admin access
           </DialogTitle>
           <DialogDescription className="font-body">
-            Enter the admin passcode to edit the schedule.
+            Enter the admin passcode, or paste your invite link.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
           <div>
-            <Label htmlFor="admin-pass">Passcode</Label>
+            <Label htmlFor="admin-pass">Passcode or invite link</Label>
             <Input
               id="admin-pass"
               type="password"
