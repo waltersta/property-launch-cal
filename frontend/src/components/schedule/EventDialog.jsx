@@ -170,7 +170,9 @@ export default function EventDialog({
             {initial ? 'Edit Event' : 'New Event'}
           </DialogTitle>
           <DialogDescription className="font-body">
-            Add a milestone to the transaction schedule.
+            {initial
+              ? 'Change this milestone on the transaction schedule.'
+              : 'Add a milestone to the transaction schedule.'}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
@@ -241,7 +243,7 @@ export default function EventDialog({
                 <Input type="date" value={form.end_date || ''} onChange={(e) => update('end_date', e.target.value)} className="rounded-none mt-1" />
               </div>
               <div>
-                <Label>Time</Label>
+                <Label>Time (optional)</Label>
                 <Input type="time" value={form.time || ''} onChange={(e) => update('time', e.target.value)} className="rounded-none mt-1" />
               </div>
               <div>
