@@ -72,6 +72,23 @@ New admin section below **04 — Admin** on the schedule page (same pattern as C
 
 ---
 
+## Integrations
+
+The app will interface with these two systems.
+
+| System | What we get from it |
+|--------|---------------------|
+| Glide | SPQ (Seller Property Questionnaire), TDS (Transfer Disclosure Statement) |
+| MLS | The MLS printout with all its fields |
+
+Out of scope: CMA.
+
+### Open questions
+- Glide: does it have an API we can use? If not, what is the other way in (email, export, browser)?
+- MLS: which MLS system and report gives the printout with all its fields? Can we get it without a data feed license?
+
+---
+
 ## Current app sections (reference)
 
 | Section | Status |
