@@ -409,6 +409,29 @@ def file_inbox_item(item_id: str, body: FileIn, db: Session = Depends(get_db), c
     return {"ok": True, "document_id": doc.id}
 
 
+@router.post("/inbox/{item_id}/offer")
+def inbox_item_to_offer(item_id: str, background: BackgroundTasks, body: FileIn | None = None,
+                        db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    """Take an emailed PDF out of the inbox and add it to the listing's offers."""
+    from .offers import offer_from_inbox_item, offer_out, read_offer
+
+    item = _item_for_admin(db, item_id, ctx)
+    if item.filed:
+        raise HTTPException(status_code=409, detail="Already filed")
+    if item.property_id is None:
+        if not (body and body.property):
+            raise HTTPException(status_code=400, detail="Choose a listing")
+        cfg = resolve_property(db, body.property)
+        assert_property_admin(cfg, ctx)
+    else:
+        cfg = db.get(PropertyConfig, item.property_id)
+    o = offer_from_inbox_item(db, cfg, item, actor_name(db, ctx))
+    cfg.updated_at = utcnow().isoformat()
+    db.commit()
+    background.add_task(read_offer, o.id)
+    return offer_out(o)
+
+
 @router.post("/inbox/{item_id}/undo")
 def undo_auto_file(item_id: str, db: Session = Depends(get_db), ctx=Depends(require_admin)):
     """Take an auto-filed file off its document and put it back in the inbox."""

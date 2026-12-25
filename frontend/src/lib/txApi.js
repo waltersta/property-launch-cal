@@ -80,6 +80,20 @@ const tx = {
   applyContract: (slug, body) =>
     axios.post(`${API}/contracts/apply`, body, { params: p(slug), headers: adminHeaders() }).then(data),
 
+  // offers (compare offers on a listing)
+  listOffers: (slug) => axios.get(`${API}/offers`, { params: p(slug), headers: adminHeaders() }).then(data),
+  uploadOffers: (slug, files) => {
+    const form = new FormData()
+    for (const f of files) form.append('files', f)
+    return axios.post(`${API}/offers`, form, { params: p(slug), headers: adminHeaders() }).then(data)
+  },
+  updateOffer: (id, body) => axios.put(`${API}/offers/${id}`, body, { headers: adminHeaders() }).then(data),
+  readOffer: (id) => axios.post(`${API}/offers/${id}/read`, {}, { headers: adminHeaders() }).then(data),
+  deleteOffer: (id) => axios.delete(`${API}/offers/${id}`, { headers: adminHeaders() }).then(data),
+  openOfferFile: (id) => openBlob(`${API}/offers/${id}/file`, {}),
+  inboxToOffer: (id) => axios.post(`${API}/inbox/${id}/offer`, {}, { headers: adminHeaders() }).then(data),
+  intakeToOffer: (id, target) => axios.post(`${API}/intakes/${id}/offer`, { target }, { headers: adminHeaders() }).then(data),
+
   // documents extras
   requestDocument: (id, body) =>
     axios.post(`${API}/documents/${id}/request`, body, { headers: adminHeaders() }).then(data),

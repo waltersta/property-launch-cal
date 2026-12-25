@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Check, Copy, Inbox, Paperclip, Trash2, Undo2 } from 'lucide-react'
+import { Check, Copy, HandCoins, Inbox, Paperclip, Trash2, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import tx, { errorText } from '@/lib/txApi'
 import { Button } from '@/components/ui/button'
 import NewDocumentDialog from '@/components/tx/NewDocumentDialog'
+import { OFFERS_CHANGED } from '@/components/tx/OffersSection'
 import { confirmNear } from '../../lib/confirmNear'
 
 function when(iso) {
@@ -75,6 +76,18 @@ export default function InboxPanel({ address, items, autoFiled = [], documents, 
     toast.success(`Filed as “${name}”${note}`)
     setNaming(null)
     onChanged()
+  }
+
+  const isPdf = (item) => item.file_type === 'application/pdf' || /\.pdf$/i.test(item.file_name || '')
+  const toOffer = async (item) => {
+    try {
+      await tx.inboxToOffer(item.id)
+      toast.success(`Added “${item.file_name}” to Offers. Claude is reading it.`)
+      window.dispatchEvent(new Event(OFFERS_CHANGED))
+      onChanged()
+    } catch (err) {
+      toast.error(errorText(err, 'Could not add as an offer'))
+    }
   }
 
   const undo = async (item) => {
@@ -194,6 +207,11 @@ export default function InboxPanel({ address, items, autoFiled = [], documents, 
                       <option value={NEW}>+ New document…</option>
                     </select>
                     <Button size="sm" variant="outline" className="rounded-none h-8 text-xs" onClick={() => fileToExisting(item)}>File</Button>
+                    {dealType === 'listing' && isPdf(item) && (
+                      <Button size="sm" variant="outline" className="rounded-none h-8 text-xs" title="Add this PDF to Offers" onClick={() => toOffer(item)}>
+                        <HandCoins className="h-3.5 w-3.5 mr-1" />Offer
+                      </Button>
+                    )}
                   </>
                 ))}
               <Button size="sm" variant="ghost" className="h-8 px-2 text-red-600" aria-label="Delete" onClick={async () => {

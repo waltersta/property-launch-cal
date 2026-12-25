@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import tx, { errorText } from '@/lib/txApi'
 import ContractReviewDialog from '@/components/tx/ContractReviewDialog'
 import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 
 const TYPE_LABEL = { listing_agreement: 'listing agreement', purchase_agreement: 'purchase agreement' }
 const field = 'rounded-none h-9 text-sm'
@@ -134,6 +135,22 @@ export default function IntakeReviewDialog({ open, onOpenChange, intake, listing
           </label>
         )}
       </div>
+      {isPurchase && target && (
+        <div className="flex flex-wrap items-center gap-3 border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm font-body" data-testid="intake-offer">
+          <span className="flex-1 min-w-[220px]">Is this an offer on {targetName}? Add it to that listing’s Offers to compare it with the others. Nothing else changes.</span>
+          <Button type="button" variant="outline" size="sm" className="rounded-none text-xs" onClick={async () => {
+            try {
+              const res = await tx.intakeToOffer(intake.id, target)
+              toast.success(`Added to the offers on “${res.property_name}”. Claude is reading it.`)
+              onCreated?.({ ...res, created: false })
+            } catch (err) {
+              toast.error(errorText(err, 'Could not add as an offer'))
+            }
+          }}>
+            Add as an offer
+          </Button>
+        </div>
+      )}
       {intake.document_type === 'listing_agreement' && (
         <p className="text-sm font-body text-zinc-600">
           {extract.list_price ? `List price ${extract.list_price}. ` : ''}

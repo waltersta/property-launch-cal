@@ -289,6 +289,29 @@ def dismiss(intake_id: str, db: Session = Depends(get_db), ctx=Depends(require_a
     return {"ok": True}
 
 
+class OfferIn(BaseModel):
+    target: str  # slug of the listing the offer is for
+
+
+@router.post("/{intake_id}/offer")
+def add_as_offer(intake_id: str, body: OfferIn, background: BackgroundTasks, db: Session = Depends(get_db),
+                 ctx=Depends(require_admin)):
+    """An emailed purchase agreement is an offer on one of your listings: add it to that listing's offers."""
+    from .offers import offer_from_inbox_item, read_offer
+
+    intake, item = _get(db, ctx, intake_id)
+    if intake.status not in OPEN or intake.status == "reading":
+        raise HTTPException(status_code=400, detail="This one is being read or is done")
+    cfg = resolve_property(db, body.target)
+    assert_property_admin(cfg, ctx)
+    o = offer_from_inbox_item(db, cfg, item, actor_name(db, ctx))
+    intake.status, intake.property_id, intake.updated_at = "created", cfg.id, utcnow().isoformat()
+    cfg.updated_at = utcnow().isoformat()
+    db.commit()
+    background.add_task(read_offer, o.id)
+    return {"property_slug": cfg.property_slug, "property_name": cfg.property_name, "offer_id": o.id}
+
+
 class CreateIn(ApplyIn):
     target: str = ""  # slug of an existing listing; empty = new transaction
     property_name: str = ""

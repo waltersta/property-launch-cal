@@ -11,7 +11,7 @@ import os
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, create_model
 
 MODEL = os.getenv("CONTRACT_MODEL", "claude-opus-5-5")
 MAX_PDF_BYTES = 20 * 1024 * 1024  # base64 adds a third; the API takes 32 MB per request
@@ -159,3 +159,54 @@ def parse_deal_pdf(pdf_bytes: bytes) -> DealExtract:
                                           is_form_default=False, source_text="End of the listing period")] + [
             d for d in out.deadlines if d.name.strip().lower() != "listing agreement ends"]
     return out
+
+
+# ---------- offers (listing side: compare offers) ----------
+
+# (key, column label, what Claude should put there). The frontend uses the same keys.
+OFFER_FIELDS: list[tuple[str, str, str]] = [
+    ("buyers", "Buyer", "Buyer names, as written"),
+    ("buyer_agent", "Buyer’s agent", "Buyer's agent name and brokerage"),
+    ("purchase_price", "Price", "Purchase price as written, e.g. $1,250,000"),
+    ("initial_deposit", "Deposit", "Initial deposit amount as written"),
+    ("financing", "Loan type", "'All cash', or the loan type: Conventional, FHA, VA, Seller financing, or as written"),
+    ("down_payment", "Down payment", "Down payment as written, amount and percent if shown. Empty for all cash"),
+    ("investigation_contingency", "Investigation", "Buyer's investigation contingency: 'N days', or 'Waived'"),
+    ("loan_contingency", "Loan contingency", "Loan contingency: 'N days', or 'Waived'. 'None (cash)' for all cash with no loan"),
+    ("appraisal_contingency", "Appraisal", "Appraisal contingency: 'N days', or 'Waived'"),
+    ("sale_contingency", "Sale of buyer’s home", "Contingency for sale of buyer's property: 'None', or 'Yes' with the address or terms"),
+    ("close_of_escrow", "Close", "Close of escrow: 'N days' after acceptance, or the date as YYYY-MM-DD"),
+    ("seller_credit", "Seller credit", "Credit from seller to buyer, as written, or 'None'"),
+    ("rent_back", "Rent-back", "Seller rent-back (seller stays after close): days and terms, or 'None'"),
+    ("escalation", "Escalation", "Escalation clause: increment and cap, or 'None'"),
+    ("offer_expires", "Offer expires", "When the offer expires: date and time as written"),
+    ("other_terms", "Other terms", "One or two lines: anything else a seller would want to know (items included or excluded, who pays for what, addenda). Empty if nothing"),
+]
+
+
+OfferTerms = create_model(
+    "OfferTerms",
+    **{k: (str, Field(description=d + ". Empty if the document does not say")) for k, _, d in OFFER_FIELDS},
+)
+
+
+class OfferExtract(BaseModel):
+    terms: OfferTerms  # type: ignore[valid-type]
+    warnings: list[str] = Field(description="Anything unclear: illegible fields, missing pages, numbers that do not agree, a printed form default used because a field was blank")
+
+
+OFFER_SYSTEM = (
+    "You read offers on a California home for the listing agent, who will compare several offers side by side. "
+    "The PDF is usually a C.A.R. Residential Purchase Agreement with addenda, and can include counter offers. "
+    "Extract only what the document shows. Do not guess. If the PDF has counter offers or addenda that change a "
+    "term, give the changed term. When a contingency day count is blank and the printed form supplies a default, "
+    "give the default and say so in warnings. Write day counts as 'N days'. Dates are YYYY-MM-DD."
+)
+
+
+def parse_offer_pdf(pdf_bytes: bytes) -> dict:
+    """Return {"terms": {key: text}, "warnings": [...]}."""
+    out = _read_pdf(pdf_bytes, OFFER_SYSTEM, "Extract the terms of this offer for each field.", OfferExtract)
+    raw = out.terms.model_dump()
+    terms = {k: str(raw.get(k) or "").strip()[:500] for k, _, _ in OFFER_FIELDS}
+    return {"terms": terms, "warnings": [w for w in out.warnings if w.strip()]}

@@ -99,3 +99,4 @@ Out of scope: CMA.
 | 04 — Admin | Shipped (parties, passcode, link for client) |
 | **05 — Settings** | **Phase 1 — shipped** (URLs, agent, deal type/milestone, event/category lists) |
 | Beta / multi-agent | **Phase 2 — shipped** (invite link, trial listing, scoped admin) |
+| Offers | Shipped (offer comparison table, listings only, admin only) |

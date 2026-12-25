@@ -35,6 +35,7 @@ import { computeMilestone, milestoneHeroSuffix } from '@/lib/milestone'
 import NotesSection from '@/components/schedule/NotesSection'
 import DocumentsSection from '@/components/schedule/DocumentsSection'
 import DeadlinesSection from '@/components/tx/DeadlinesSection'
+import OffersSection from '@/components/tx/OffersSection'
 import ContactsSection from '@/components/tx/ContactsSection'
 import HistoryPanel from '@/components/tx/HistoryPanel'
 import tx, { errorText } from '@/lib/txApi'
@@ -796,6 +797,10 @@ export default function SchedulePage() {
           onCreateOnDate={handleCreateOnDate}
         />
       </section>
+
+      {isAdmin && adminMode && !isShare && config?.property_slug && config.deal_type !== 'purchase' && (
+        <OffersSection slug={config.property_slug} />
+      )}
 
       <DeadlinesSection
         slug={config?.property_slug}

@@ -355,3 +355,25 @@ class DealIntake(Base):
     property_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # the transaction it went to
     created_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
     updated_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
+
+
+class Offer(Base):
+    """An offer on a listing, read by Claude for the offer comparison table."""
+
+    __tablename__ = "offers"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    property_id: Mapped[int] = mapped_column(Integer, index=True)
+    status: Mapped[str] = mapped_column(String(16), default="reading")  # reading, ready, failed
+    error: Mapped[str] = mapped_column(Text, default="")
+    terms_json: Mapped[str] = mapped_column(Text, default="{}")  # OFFER_FIELDS keys -> text
+    warnings_json: Mapped[str] = mapped_column(Text, default="[]")
+    edited: Mapped[bool] = mapped_column(Boolean, default=False)  # the agent changed a term by hand
+    notes: Mapped[str] = mapped_column(Text, default="")
+    received_on: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    source: Mapped[str] = mapped_column(String(16), default="upload")  # upload, email
+    file_name: Mapped[str] = mapped_column(String(255), default="")
+    file_stored_as: Mapped[str] = mapped_column(String(128), default="")
+    file_size: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())
+    updated_at: Mapped[str] = mapped_column(String(64), default=lambda: utcnow().isoformat())

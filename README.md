@@ -136,6 +136,12 @@ In admin mode, use **Import timeline** to paste a forwarded TC email or screensh
 
 ---
 
+### Offers (listing side)
+
+On a listing, in admin mode, the **Offers** section holds every offer. Upload offer PDFs there, click **Offer** next to an emailed PDF in the Documents inbox, or email the offer to `new@` and choose **Add as an offer** when the address matches a listing. Claude reads each offer (price, deposit, loan type, down payment, contingencies, close, seller credit, rent-back, escalation, expiration) into one sortable table. Check every term against the PDF. Needs `ANTHROPIC_API_KEY`, the same key the contract reader uses.
+
+---
+
 ## Send links to your client
 
 1. Open the schedule, toggle **Admin**, enter your passcode.
