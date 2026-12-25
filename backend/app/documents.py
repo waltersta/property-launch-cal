@@ -17,13 +17,14 @@ MAX_FILE_BYTES = 25 * 1024 * 1024
 
 # Signers are only a starting point; edit per listing.
 STARTER_DOCUMENTS: list[dict] = [
+    {"name": "MLS printout", "supplied_by": "MLS", "signers": []},
     {"name": "Preliminary title report", "supplied_by": "Title company", "signers": []},
     {
         "name": "Transfer Disclosure Statement (TDS)",
-        "supplied_by": "Seller",
+        "supplied_by": "Glide",
         "signers": ["Seller", "Listing agent", "Buyer’s agent", "Buyer"],
     },
-    {"name": "Seller Property Questionnaire (SPQ)", "supplied_by": "Seller", "signers": ["Seller", "Buyer"]},
+    {"name": "Seller Property Questionnaire (SPQ)", "supplied_by": "Glide", "signers": ["Seller", "Buyer"]},
     {"name": "Natural hazard disclosure (NHD)", "supplied_by": "NHD company", "signers": ["Seller", "Buyer"]},
     {"name": "Seller disclosures", "supplied_by": "Seller", "signers": ["Seller", "Buyer"]},
     {"name": "Pest report", "supplied_by": "Pest inspector", "signers": []},
