@@ -89,6 +89,22 @@ Out of scope: CMA.
 
 ---
 
+## Competitors
+
+### Kiwi (kiwihomeagent.com)
+A real estate AI assistant. Kiwi Home Agent LLC, a California company. What its own site says (December 2026, not checked by an independent source):
+- Drafts the full purchase agreement (price, deposit, loan, contingencies), counters and addenda. The agent reviews.
+- Disclosure packages built on the agent’s template.
+- CMA, title and history bundled for listing appointments.
+- Forms and e-sign included.
+- “Kiwi drafts; you approve and send. No auto-send, ever.”
+- Works wherever the agent has an MLS login.
+- Individual plan $399/month, 3-week free trial.
+
+Not stated on its site: which forms by name (RPA, SPQ, TDS), which e-sign service, or a link to zipForm.
+
+---
+
 ## Current app sections (reference)
 
 | Section | Status |
@@ -99,4 +115,4 @@ Out of scope: CMA.
 | 04 — Admin | Shipped (parties, passcode, link for client) |
 | **05 — Settings** | **Phase 1 — shipped** (URLs, agent, deal type/milestone, event/category lists) |
 | Beta / multi-agent | **Phase 2 — shipped** (invite link, trial listing, scoped admin) |
-| Offers | Shipped (offer comparison table, listings only, admin only) |
+| Offers | Shipped (offer comparison table and Accept, listings only, admin only) |

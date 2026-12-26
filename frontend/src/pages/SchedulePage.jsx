@@ -799,7 +799,7 @@ export default function SchedulePage() {
       </section>
 
       {isAdmin && adminMode && !isShare && config?.property_slug && config.deal_type !== 'purchase' && (
-        <OffersSection slug={config.property_slug} />
+        <OffersSection slug={config.property_slug} onChanged={load} />
       )}
 
       <DeadlinesSection

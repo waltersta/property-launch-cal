@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Paperclip, Pencil, RefreshCw, Trash2, Upload } from 'lucide-react'
+import { AlertTriangle, CircleCheck, Paperclip, Pencil, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import tx, { daysUntil, errorText, shortDate } from '@/lib/txApi'
 import { Button } from '@/components/ui/button'
 import SortHeader from '@/components/ui/SortHeader'
 import { useTableSort } from '@/lib/useTableSort'
 import OfferDialog from '@/components/tx/OfferDialog'
+import AcceptOfferDialog from '@/components/tx/AcceptOfferDialog'
+import ContractReviewDialog from '@/components/tx/ContractReviewDialog'
 import { confirmNear } from '../../lib/confirmNear'
 
 export const OFFERS_CHANGED = 'offers-changed' // window event: an inbox item became an offer
@@ -55,11 +57,13 @@ function show(key, v) {
   return v
 }
 
-export default function OffersSection({ slug }) {
+export default function OffersSection({ slug, onChanged }) {
   const [fields, setFields] = useState([])
   const [offers, setOffers] = useState([])
   const [uploading, setUploading] = useState(false)
   const [editing, setEditing] = useState(null)
+  const [accepting, setAccepting] = useState(null)
+  const [extract, setExtract] = useState(null)
   const fileRef = useRef(null)
 
   const load = useCallback(async () => {
@@ -135,6 +139,31 @@ export default function OffersSection({ slug }) {
     load()
   }
 
+  const accept = async (body) => {
+    const o = accepting
+    try {
+      const res = await tx.acceptOffer(o.id, body)
+      setAccepting(null)
+      setExtract(res.extract)
+      toast.success('Offer accepted. Check what Claude read, then press Apply.')
+    } catch (err) {
+      toast.error(errorText(err, 'Could not accept'), { duration: 10000 })
+      if (err?.response?.status === 502) setAccepting(null)
+    }
+    load()
+    onChanged?.()
+  }
+
+  const unaccept = async (o) => {
+    if (!(await confirmNear('Take the accepted mark off this offer? Deadlines, contacts and the contract in Documents stay as they are.', { confirmLabel: 'Take it off' }))) return
+    try {
+      await tx.unacceptOffer(o.id)
+    } catch (err) {
+      toast.error(errorText(err, 'Could not save'))
+    }
+    load()
+  }
+
   const label = Object.fromEntries(fields.map((f) => [f.key, f.label]))
   const accessors = Object.fromEntries(COLUMNS.map((k) => [k, (o) => (o.status === 'ready' ? sortValue(k, o.terms[k]) : null)]))
   accessors.received = (o) => o.received_on
@@ -148,7 +177,8 @@ export default function OffersSection({ slug }) {
           <h2 className="section-heading">Offers</h2>
           <p className="font-body text-zinc-500 text-sm mt-2 max-w-2xl">
             Upload each offer as a PDF, or click Offer next to an emailed PDF in the Documents inbox. Claude reads the
-            terms. Check them against the PDF before you use them. Click a column header to sort.
+            terms. Check them against the PDF before you use them. Click a column header to sort. Accept puts the
+            winning offer’s contract in Documents and its dates in Deadlines after you check them.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -169,7 +199,7 @@ export default function OffersSection({ slug }) {
                   className={k === 'buyers' ? 'min-w-[200px]' : 'whitespace-nowrap'} />
               ))}
               <SortHeader label="Received" column="received" sort={sort} onSort={toggle} className="whitespace-nowrap" />
-              <th className="px-4 py-3 w-28" />
+              <th className="px-4 py-3 w-40" />
             </tr>
           </thead>
           <tbody>
@@ -179,7 +209,7 @@ export default function OffersSection({ slug }) {
               </tr>
             ) : (
               sorted.map((o) => (
-                <tr key={o.id} className="border-t border-zinc-100 align-top" data-testid="offer-row">
+                <tr key={o.id} className={`border-t border-zinc-100 align-top ${o.accepted_on ? 'bg-emerald-50' : ''}`} data-testid="offer-row">
                   {o.status === 'ready' ? (
                     COLUMNS.map((k) =>
                       k === 'buyers' ? (
@@ -187,6 +217,13 @@ export default function OffersSection({ slug }) {
                           <button type="button" className="text-left font-medium text-zinc-900 hover:underline" onClick={() => setEditing(o)}>
                             {o.terms.buyers || o.file_name}
                           </button>
+                          {o.accepted_on && (
+                            <p className="text-xs font-medium text-emerald-800 inline-flex items-center gap-1">
+                              <CircleCheck className="h-3 w-3" />
+                              Accepted {shortDate(o.accepted_on)}
+                              <button type="button" className="font-normal text-zinc-500 hover:underline ml-1" onClick={() => unaccept(o)}>Undo</button>
+                            </p>
+                          )}
                           {o.terms.buyer_agent && <p className="text-xs text-zinc-500">{o.terms.buyer_agent}</p>}
                           {o.terms.other_terms && <p className="text-xs text-zinc-600 mt-1">{o.terms.other_terms}</p>}
                           {o.notes && <p className="text-xs text-sky-800 mt-1">Note: {o.notes}</p>}
@@ -223,6 +260,13 @@ export default function OffersSection({ slug }) {
                       <Paperclip className="h-4 w-4" />
                     </Button>
                     {o.status === 'ready' && (
+                      <Button size="sm" variant="outline" className="h-8 px-2 rounded-none text-xs mr-1" title="Accept this offer"
+                        data-testid="accept-offer" onClick={() => setAccepting(o)}>
+                        <CircleCheck className="h-4 w-4 mr-1" />
+                        {o.accepted_on ? 'Read contract' : 'Accept'}
+                      </Button>
+                    )}
+                    {o.status === 'ready' && (
                       <Button size="sm" variant="ghost" className="h-8 px-2" aria-label="Edit" title="Check and edit" onClick={() => setEditing(o)}>
                         <Pencil className="h-4 w-4" />
                       </Button>
@@ -249,6 +293,28 @@ export default function OffersSection({ slug }) {
         offer={editing}
         fields={fields}
         onSubmit={save}
+      />
+      <AcceptOfferDialog
+        open={Boolean(accepting)}
+        onOpenChange={(v) => !v && setAccepting(null)}
+        offer={accepting}
+        onSubmit={accept}
+      />
+      <ContractReviewDialog
+        open={Boolean(extract)}
+        onOpenChange={(v) => !v && setExtract(null)}
+        extract={extract}
+        title="Check the accepted contract"
+        onApply={async (body) => {
+          try {
+            const res = await tx.applyContract(slug, body)
+            toast.success(`Saved: ${res.applied.join(', ') || 'nothing ticked'}`)
+            setExtract(null)
+            onChanged?.()
+          } catch (err) {
+            toast.error(errorText(err, 'Could not apply'))
+          }
+        }}
       />
     </section>
   )

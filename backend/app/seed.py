@@ -174,6 +174,9 @@ def _migrate_sqlite_columns(engine) -> None:
             conn.execute(text("ALTER TABLE inbox_items ADD COLUMN auto_filed BOOLEAN DEFAULT 0"))
         if inbox_cols and "undo_json" not in inbox_cols:
             conn.execute(text("ALTER TABLE inbox_items ADD COLUMN undo_json TEXT DEFAULT ''"))
+        offer_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(offers)"))}
+        if offer_cols and "accepted_on" not in offer_cols:
+            conn.execute(text("ALTER TABLE offers ADD COLUMN accepted_on VARCHAR(10)"))
         if "completed" not in event_cols:
             conn.execute(text("ALTER TABLE events ADD COLUMN completed BOOLEAN DEFAULT 0"))
         if "unattended" not in event_cols:

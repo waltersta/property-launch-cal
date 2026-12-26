@@ -91,6 +91,13 @@ const tx = {
   readOffer: (id) => axios.post(`${API}/offers/${id}/read`, {}, { headers: adminHeaders() }).then(data),
   deleteOffer: (id) => axios.delete(`${API}/offers/${id}`, { headers: adminHeaders() }).then(data),
   openOfferFile: (id) => openBlob(`${API}/offers/${id}/file`, {}),
+  acceptOffer: (id, { acceptance_date, contract }) => {
+    const form = new FormData()
+    form.append('acceptance_date', acceptance_date || '')
+    if (contract) form.append('contract', contract)
+    return axios.post(`${API}/offers/${id}/accept`, form, { headers: adminHeaders(), timeout: 330000 }).then(data)
+  },
+  unacceptOffer: (id) => axios.post(`${API}/offers/${id}/unaccept`, {}, { headers: adminHeaders() }).then(data),
   inboxToOffer: (id) => axios.post(`${API}/inbox/${id}/offer`, {}, { headers: adminHeaders() }).then(data),
   intakeToOffer: (id, target) => axios.post(`${API}/intakes/${id}/offer`, { target }, { headers: adminHeaders() }).then(data),
 

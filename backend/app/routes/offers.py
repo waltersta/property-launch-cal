@@ -10,17 +10,18 @@ import shutil
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ..activity import actor_name, log_activity
 from ..auth import assert_property_admin, require_admin
-from ..contract_parse import MAX_PDF_BYTES, OFFER_FIELDS, ContractParseError, parse_offer_pdf
+from ..app_settings import set_setting
+from ..contract_parse import MAX_PDF_BYTES, OFFER_FIELDS, ContractParseError, parse_contract_pdf, parse_offer_pdf
 from ..database import SessionLocal, get_db
 from ..documents import new_stored_name, upload_dir
-from ..models import InboxItem, Offer, PropertyConfig, utcnow
+from ..models import Document, InboxItem, Offer, PropertyConfig, utcnow
 from ..property import resolve_property
 
 logger = logging.getLogger(__name__)
@@ -48,7 +49,7 @@ def offer_out(o: Offer) -> dict:
     terms = _loads(o.terms_json, {})
     return {
         "id": o.id, "status": o.status, "error": o.error, "edited": bool(o.edited), "notes": o.notes or "",
-        "received_on": o.received_on, "source": o.source, "file_name": o.file_name,
+        "received_on": o.received_on, "accepted_on": o.accepted_on, "source": o.source, "file_name": o.file_name,
         "terms": {k: str(terms.get(k) or "") for k in KEYS}, "warnings": _loads(o.warnings_json, []),
         "created_at": o.created_at, "updated_at": o.updated_at,
     }
@@ -208,6 +209,100 @@ def read_again(offer_id: str, background: BackgroundTasks, db: Session = Depends
     o.status, o.error, o.updated_at = "reading", "", utcnow().isoformat()
     db.commit()
     background.add_task(read_offer, o.id)
+    return offer_out(o)
+
+
+CONTRACT_DOC = "Purchase agreement"  # same name as the contract reader uses
+
+
+def _file_contract(db: Session, cfg: PropertyConfig, data: bytes, file_name: str, today: str, now: str) -> Document:
+    """Put the accepted contract on the Purchase agreement document. Keep an earlier file: add a new document."""
+    from ..documents import new_stored_name
+
+    for same in db.query(Document).filter(Document.property_id == cfg.id, Document.name.startswith(CONTRACT_DOC)):
+        if same.file_name == file_name[:255] and same.file_size == len(data):
+            return same  # already filed (accepted again after a failed reading)
+    doc = db.query(Document).filter(Document.property_id == cfg.id, Document.name == CONTRACT_DOC).first()
+    if doc is None or doc.file_stored_as:
+        last = db.query(Document.order).filter(Document.property_id == cfg.id).order_by(Document.order.desc()).first()
+        name = CONTRACT_DOC if doc is None else f"{CONTRACT_DOC} ({today})"
+        doc = Document(property_id=cfg.id, name=name, order=(last[0] if last else 0) + 1, supplied_by="", status="Received")
+        doc.signers = []
+        db.add(doc)
+    stored = new_stored_name(file_name)
+    (upload_dir() / stored).write_bytes(data)
+    doc.file_name = file_name[:255]
+    doc.file_stored_as, doc.file_size, doc.file_type = stored, len(data), "application/pdf"
+    doc.file_uploaded_at = now
+    doc.status, doc.received_on = "Received", doc.received_on or today
+    db.flush()
+    return doc
+
+
+@router.post("/{offer_id}/accept")
+async def accept_offer(
+    offer_id: str,
+    acceptance_date: str = Form(""),
+    contract: UploadFile | None = File(None),
+    db: Session = Depends(get_db),
+    ctx=Depends(require_admin),
+):
+    """Mark the offer accepted, file the contract, and have Claude read it for Deadlines and Contacts.
+
+    Nothing goes into Deadlines or Contacts here: the agent checks Claude's reading and presses Apply.
+    """
+    import asyncio
+
+    o, cfg = _get(db, ctx, offer_id)
+    if contract is not None and contract.filename:
+        data = await contract.read(MAX_PDF_BYTES + 1)
+        name = contract.filename
+        if len(data) > MAX_PDF_BYTES:
+            raise HTTPException(status_code=413, detail="PDF is larger than 20 MB")
+        if not data.startswith(b"%PDF"):
+            raise HTTPException(status_code=400, detail="Upload the signed contract as a PDF")
+    else:
+        path = upload_dir() / o.file_stored_as if o.file_stored_as else None
+        if not path or not path.is_file():
+            raise HTTPException(status_code=404, detail="The offer PDF is missing")
+        data, name = path.read_bytes(), o.file_name or "offer.pdf"
+    today = _today()
+    now = utcnow().isoformat()
+    for other in db.query(Offer).filter(Offer.property_id == cfg.id, Offer.accepted_on.isnot(None), Offer.id != o.id):
+        other.accepted_on = None
+    o.accepted_on = acceptance_date or today
+    doc = _file_contract(db, cfg, data, name, today, now)
+    who = offer_out(o)["terms"]["buyers"] or o.file_name
+    actor = actor_name(db, ctx)
+    log_activity(db, cfg.id, actor, "offer", f"Accepted the offer from {who}")
+    if doc.file_uploaded_at == now:
+        log_activity(db, cfg.id, actor, "contract", f"Filed “{name}” to “{doc.name}”")
+    o.updated_at = cfg.updated_at = utcnow().isoformat()
+    db.commit()
+
+    try:
+        extract = await asyncio.to_thread(parse_contract_pdf, data)
+    except ContractParseError as exc:
+        raise HTTPException(status_code=502, detail=f"{exc} The offer is marked accepted and the contract is in Documents.") from exc
+    result = extract.model_dump()
+    if acceptance_date and not result.get("acceptance_date"):
+        result["acceptance_date"] = acceptance_date
+        result["acceptance_source"] = "Entered when you accepted the offer"
+    set_setting(db, f"contract_extract:{cfg.id}", result)
+    log_activity(db, cfg.id, "Claude", "contract", f"Read contract: {len(extract.deadlines)} deadlines, {len(extract.parties)} parties found")
+    db.commit()
+    return {"offer": offer_out(o), "document_id": doc.id, "extract": result}
+
+
+@router.post("/{offer_id}/unaccept")
+def unaccept_offer(offer_id: str, db: Session = Depends(get_db), ctx=Depends(require_admin)):
+    """Take the accepted mark off. Deadlines, contacts and the filed contract stay as they are."""
+    o, cfg = _get(db, ctx, offer_id)
+    if o.accepted_on:
+        o.accepted_on = None
+        o.updated_at = cfg.updated_at = utcnow().isoformat()
+        log_activity(db, cfg.id, actor_name(db, ctx), "offer", f"Took the accepted mark off the offer from {offer_out(o)['terms']['buyers'] or o.file_name}")
+        db.commit()
     return offer_out(o)
 
 

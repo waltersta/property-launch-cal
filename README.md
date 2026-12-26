@@ -140,6 +140,8 @@ In admin mode, use **Import timeline** to paste a forwarded TC email or screensh
 
 On a listing, in admin mode, the **Offers** section holds every offer. Upload offer PDFs there, click **Offer** next to an emailed PDF in the Documents inbox, or email the offer to `new@` and choose **Add as an offer** when the address matches a listing. Claude reads each offer (price, deposit, loan type, down payment, contingencies, close, seller credit, rent-back, escalation, expiration) into one sortable table. Check every term against the PDF. Needs `ANTHROPIC_API_KEY`, the same key the contract reader uses.
 
+Click **Accept** on the winning offer. Enter the acceptance date and, if there were counter offers, upload the final signed contract. The app marks the offer accepted, files the contract in Documents as Purchase agreement, and Claude reads it. You check the dates, price, deposit and people, then press **Apply** to put them in Deadlines and Contacts.
+
 ---
 
 ## Send links to your client

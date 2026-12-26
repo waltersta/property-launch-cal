@@ -371,6 +371,7 @@ class Offer(Base):
     edited: Mapped[bool] = mapped_column(Boolean, default=False)  # the agent changed a term by hand
     notes: Mapped[str] = mapped_column(Text, default="")
     received_on: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    accepted_on: Mapped[str | None] = mapped_column(String(10), nullable=True)  # the seller accepted this offer
     source: Mapped[str] = mapped_column(String(16), default="upload")  # upload, email
     file_name: Mapped[str] = mapped_column(String(255), default="")
     file_stored_as: Mapped[str] = mapped_column(String(128), default="")
